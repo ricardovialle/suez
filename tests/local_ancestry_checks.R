@@ -3,6 +3,9 @@
 #   2. one sample per individual and the default kernel: ancestry betas, SEs and p-values equal Tractor's
 #      lm(y ~ cov + LA + G_1..G_k)
 #   3. three ancestries; an ancestry with < 5 ALT alleles is dropped; read_tractor() reads Tractor's files
+#   4. spline condition, an ancestry on one haplotype and an allele on 3 carriers: redundant term x basis columns left
+#      out (exact likelihoods, rank-aware df, NA curve)
+#   5. null calibration of p_interact with local ancestry and ns(age, 3)
 suppressPackageStartupMessages({ library(suez); library(doMC) })
 registerDoMC(1)
 fails = 0
@@ -168,6 +171,66 @@ check("read_tractor reads Tractor files", identical(names(rt$dosage), c("AFR", "
         all(rt$dosage$EUR == la2$dosage$anc1) && all(rt$hapcount$AFR == la2$hapcount$anc0) &&
         identical(rt$snploc$snpid, c("chr22:1001:A:G", "rs2", "rs3", "chr22:1004:A:G", "rs5")))
 unlink(td, recursive = TRUE)
+
+# 4. spline condition with an ancestry carried by one individual and an ancestry-specific allele on two (PARDoS chr22:
+#    one EAS haplotype in 574 donors gave LA_EAS x basis columns equal to LA_EAS, kept by the C++ pivot tolerance after
+#    rounding, and joint p_interact = 0 for SNPs without effect). Redundant x C columns are left out per SNP: the
+#    likelihoods equal the exact ML, the LRT df counts only estimable G x C terms, and curves are NA where they are not.
+set.seed(31)
+xs = cbind(one = c(1, rep(0, 99)), two = c(1, 2, rep(0, 98)), four = c(1, 1, 2, 1, rep(0, 96)), rnd = rbinom(100, 2, .3), const = 2)
+Cx = splines::ns(runif(100), df = 3); rx = suez:::redundant_xc(xs, Cx)
+brute = t(apply(xs, 2, function(x) sapply(1:3, function(j) {   # 1 - R^2 of x C_j on 1, C, x, x C_1..C_(j-1) by QR
+  v = x * Cx[, j]; sum(qr.resid(qr(cbind(1, Cx, x, x * Cx[, seq_len(j - 1)])), v)^2) < 1e-8 * sum(v^2) })))
+check("redundant_xc: x C_j in the span of 1, C, x and the earlier x C (= QR residual)", all(rx == brute) &&
+      all(rx[c(1, 5), ]) && identical(rx[2, ], c(FALSE, TRUE, TRUE)) && !any(rx[4, ]))
+ni = 300; k = 3; ns = 30
+anc = cbind(sample(c(1, 3), ni, TRUE, c(.3, .7)), sample(c(1, 3), ni, TRUE, c(.3, .7))); anc[1, 1] = 2   # one anc1 haplotype
+la4 = list(dosage = list(), hapcount = list())
+for (b in 1:k) {
+  la4$hapcount[[b]] = matrix(rowSums(anc == b), ns, ni, byrow = TRUE)
+  la4$dosage[[b]] = matrix(rbinom(ns * ni, 1, .3), ns) * (matrix(anc[, 1] == b, ns, ni, byrow = TRUE)) +
+    matrix(rbinom(ns * ni, 1, .3), ns) * (matrix(anc[, 2] == b, ns, ni, byrow = TRUE))
+}
+la4$dosage[[1]][1, ] = 0; la4$dosage[[1]][1, which(anc[, 1] == 1 & anc[, 2] == 1)[1:3]] = c(2, 2, 1)   # SNP 1: 5 anc0 ALT copies on 3 donors
+names(la4$dosage) = names(la4$hapcount) = paste0("anc", 1:k - 1)
+ids4 = paste0("J", 1:ni); sn4 = paste0("v", 1:ns)
+for (t in c("dosage", "hapcount")) la4[[t]] = lapply(la4[[t]], function(m) { dimnames(m) = list(sn4, ids4); m })
+age4 = runif(ni, 40, 99); B4 = splines::ns(age4, df = 3); anno4 = data.frame(individual = ids4); anno4$condition = B4
+y4 = rbind(g = rnorm(ni) + B4[, 2]); colnames(y4) = ids4
+sl4 = data.frame(snpid = sn4, chr = "1", pos = 1000 + 1:ns); gl4 = data.frame(geneid = "g", chr = "1", left = 1000, right = 1001)
+r4 = map_interaction_qtl(y4, NULL, gl4, sl4, anno4, normalization_approach = "none", cisdist = 1e4, local_ancestry = la4,
+                         permutation_approach = "none", curve_at = predict(B4, c(50, 70, 90)))
+U4 = crossprod(diag(ni), qr.Q(qr(matrix(1, ni, 1)), complete = TRUE)[, -1]); lam4 = rep(1, ni - 1)
+UX04 = crossprod(U4, apply(B4, 2, std)); w4 = 0
+exact_qr = function(UX, Uy, lam) {   # exact_ml with QR solves (collinear columns allowed)
+  f = function(x) { h = 1 / (1 + 10^-x); d = h * lam + (1 - h)
+    -0.5 * length(Uy) - 0.5 * sum(log(sum(qr.resid(qr(UX / sqrt(d)), Uy / sqrt(d))^2) / length(Uy) * d)) }
+  max(optimize(f, c(-8, 8), maximum = TRUE)$objective, f(-30)) }
+for (i in c(1, 2, 3)) {
+  s = r4$cis_snp[i]; h = lapply(la4$hapcount, function(m) m[s, ]); g = lapply(la4$dosage, function(m) m[s, ])
+  g = lapply(1:k, function(b) if (sum(g[[b]]) >= 5 && sum(h[[b]] - g[[b]]) >= 5) g[[b]] else 0 * g[[b]])   # la_gene's allele-count rule
+  M1c = cbind(h[[1]], h[[2]], g[[1]], g[[2]], g[[3]], h[[1]] * B4, h[[2]] * B4)
+  M2 = cbind(M1c, g[[1]] * B4, g[[2]] * B4, g[[3]] * B4)
+  w4 = max(w4, abs(r4$l_interact_null[i] - exact_qr(cbind(UX04, crossprod(U4, apply(M1c, 2, std))), drop(crossprod(U4, y4[1, ])), lam4)),
+           abs(r4$l_interact[i] - exact_qr(cbind(UX04, crossprod(U4, apply(M2, 2, std))), drop(crossprod(U4, y4[1, ])), lam4)))
+}
+check("one-haplotype ancestry, spline condition: likelihoods = exact ML", w4 < 1e-6, sprintf("(max diff %.2g)", w4))
+check("G x basis on 3 carriers: df 2 + 3 (not 3 + 3), anc0 curve and joint test NA",
+      r4$df_interact[1] == 5 && all(r4$df_interact[-1] == 6) && is.na(r4$p_interact_anc0[1]) &&
+        is.na(r4$beta_curve_anc0_1[1]) && !anyNA(r4$beta_curve_anc2_1))
+
+# 5. calibration under the null with LA and a spline condition: one random SNP per gene, independent y per gene. The ML
+#    LRT on ~9 df is mildly anti-conservative at small n (lambda ~1.25 at n = 300, ~1.09 at n = 574 over 2000 genes):
+#    the band catches the collinearity failure (p ~ 0), not that.
+set.seed(32)
+ng = 300; Y5 = matrix(rnorm(ng * ni), ng, dimnames = list(paste0("g", 1:ng), ids4)); Y5 = Y5 + rep(B4[, 2], each = ng)
+gl5 = data.frame(geneid = rownames(Y5), chr = "1", left = 1000 + sample(ns, ng, TRUE), right = 0); gl5$right = gl5$left
+r5 = map_interaction_qtl(Y5, NULL, gl5, sl4, anno4, normalization_approach = "none", cisdist = 0.5, local_ancestry = la4,
+                         permutation_approach = "none")
+p5 = r5$p_interact[!is.na(r5$p_interact)]
+lam5 = median(qchisq(p5, 1, lower.tail = FALSE)) / qchisq(0.5, 1)
+check("null calibration (LA + ns(age, 3)): lambda ~ 1, no extreme p", length(p5) > 250 && lam5 > 0.8 && lam5 < 1.45 &&
+        min(p5) > 1e-5, sprintf("(%d genes, lambda %.2f, min p %.2g)", length(p5), lam5, min(p5)))
 
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")

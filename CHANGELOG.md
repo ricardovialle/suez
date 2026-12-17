@@ -1,5 +1,18 @@
 # Changelog
 
+## Fix: local-ancestry interaction tests with a spline condition (or any condition)
+
+- `la_gene` leaves out, per SNP, every term x condition column (LA_a x C_j, G_a x C_j, G_sum x C_j) in the span of
+  1, C, the term and its earlier x C columns (1 - R^2 < 1e-8). An ancestry carried by one or two individuals made
+  LA_a x C_j a copy of LA_a; the C++ fit relied on its pivot tolerance (1e-14) to drop it, which rounding in the
+  moments / rotation chunks exceeded in some SNP blocks, and the interaction likelihood was lost (PARDoS chr22, one
+  EAS haplotype in 574 donors: l_interact 1090 vs 138 exact, joint p_interact = 0 at SNPs without effect, depending
+  on the SNP's position in the gene's window). The LRT df now counts only the estimable G x C terms, and the joint
+  per-ancestry test and curve of an ancestry with a left-out G x C column are NA. The genotype (M0 / M1) tests
+  are unchanged.
+- `la_gene` with a single cis SNP and a condition basis no longer fails (curve scale matrix shape).
+- tests/local_ancestry_checks.R: regression check of both, and a null calibration check (LA + ns(age, 3)).
+
 ## Unreleased (round 12: structured default kernel, faster engine, lower memory)
 
 Step 2 vs round 11, 1 core, median of 3 serial interleaved runs (every run faster): 1.12-2.5x on N <= 1000 and GRM
