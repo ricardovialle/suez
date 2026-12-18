@@ -74,7 +74,9 @@ fitted variances.}
 \value{
 data.frame, one row per gene x SNP: `l0`, `l_geno`, `l_interact` (log-likelihoods of the
 contrasts under the no-genotype, genotype and genotype x condition models), `p_geno` (LRT, df 1),
-`df_interact` and `p_interact` (LRT of `l_interact` vs `l_geno`), `beta_geno` and `se_geno` (GLS
+`df_interact` and `p_interact` (LRT of `l_interact` vs `l_geno`; every LRT p-value uses an F reference,
+F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df, n contrasts and p fixed effects of the larger model,
+exact for OLS and calibrated at small n where chi-square is not), `beta_geno` and `se_geno` (GLS
 genotype effect per ALT allele and its SE at the fitted variances), and for
 `permutation_approach = "boot"` `l_boot_geno` and `l_boot_interact` (one parametric bootstrap draw
 under the genotype model: 2 * (l_boot_interact - l_boot_geno) is a null draw of the interaction LR).

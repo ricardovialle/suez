@@ -500,8 +500,8 @@ options(suez.threads = 1)</code></pre>
       <tbody>
         <tr><td><code>gene</code>, <code>cis_snp</code></td><td>Gene and SNP ids</td></tr>
         <tr><td><code>l0</code>, <code>l_geno</code>, <code>l_interact</code></td><td>Log-likelihoods without genotype, with genotype, with genotype × condition (only differences are meaningful)</td></tr>
-        <tr><td><code>p_geno</code></td><td>eQTL test: likelihood ratio of <code>l_geno</code> vs <code>l0</code>, 1 df</td></tr>
-        <tr><td><code>df_interact</code>, <code>p_interact</code></td><td>Response test: <code>l_interact</code> vs <code>l_geno</code>; df = condition columns</td></tr>
+        <tr><td><code>p_geno</code></td><td>eQTL test: likelihood ratio of <code>l_geno</code> vs <code>l0</code>, 1 df, F reference (below)</td></tr>
+        <tr><td><code>df_interact</code>, <code>p_interact</code></td><td>Response test: <code>l_interact</code> vs <code>l_geno</code>; df = condition columns. Every likelihood-ratio p-value uses an F reference, F = (exp(LR / n) &minus; 1) (n &minus; p) / df on (df, n &minus; p) df, n contrasts and p fixed effects of the larger model: exact for OLS, and calibrated at small n, where chi-square is not</td></tr>
         <tr><td><code>beta_geno</code>, <code>se_geno</code></td><td>GLS genotype effect per ALT allele and its SE, in normalized expression units</td></tr>
         <tr><td><code>l_boot_geno</code>, <code>l_boot_interact</code></td><td>Bootstrap draw under the genotype-only model (<code>"boot"</code>)</td></tr>
         <tr><td><code>beta_curve_x</code>, <code>se_beta_curve_x</code></td><td>With <code>curve_at</code>: β at condition x (per ancestry in local-ancestry mode: <code>beta_curve_&lt;anc&gt;_x</code>)</td></tr>

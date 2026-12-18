@@ -1,5 +1,18 @@
 # Changelog
 
+## Fix: likelihood-ratio p-values use an F reference (calibrated at small n)
+
+- `p_geno` and `p_interact`, and in local-ancestry mode `p_geno`, `p_het`, `p_interact` and `p_interact_het`, refer
+  the ML likelihood ratio to F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df (`lrt_p`, R/lmm.R), n the number of
+  contrasts and p the fixed effects of the larger model, instead of chi-square(df). The ML statistic is about
+  n / (n - p) times too large under the null: PARDoS (574 donors, about 40 covariates, chr22 with age permuted) gave
+  the same inflation under the null as in the observed scan, lambda 1.13 (4 ancestries x age) and 1.29 (x ns(age, 3)),
+  and false gene-level hits. In a null simulation like it (n = 574, 28 covariates, 4 ancestries) lambda of
+  p_interact goes from 1.15-1.18 to 0.96-0.98 (linear condition) and from 1.52-1.53 to 1.01-1.02 (ns(age, 3)).
+  Likelihoods, Wald columns and the bootstrap draws are unchanged; p-values at large n barely move.
+- tests/model_checks.R: with one sample per individual and the default kernel, `p_geno` and `p_interact` equal
+  lm()'s nested F tests. tests/local_ancestry_checks.R: the null calibration band is now 0.8-1.2, for p_geno too.
+
 ## Fix: local-ancestry interaction tests with a spline condition (or any condition)
 
 - `la_gene` leaves out, per SNP, every term x condition column (LA_a x C_j, G_a x C_j, G_sum x C_j) in the span of

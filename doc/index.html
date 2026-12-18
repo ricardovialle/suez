@@ -188,7 +188,7 @@ ul b { color: var(--fg); font-weight: 600; }
       <div class="card"><span class="eyebrow">Step 1 · learn_covariance()</span><h3>One sample covariance for all genes</h3>
         <p>Fits latent factors (hidden confounders), a same-individual term and optional kinship from all expressed genes. Run time depends on the number of samples, not genes.</p></div>
       <div class="card"><span class="eyebrow">Step 2 · map_interaction_qtl()</span><h3>Nested mixed models per SNP</h3>
-        <p>For each gene and cis-SNP: no-genotype, genotype, and genotype × condition models with exact maximum likelihood; likelihood-ratio tests <code>p_geno</code> and <code>p_interact</code>.</p></div>
+        <p>For each gene and cis-SNP: no-genotype, genotype, and genotype × condition models with exact maximum likelihood; likelihood-ratio tests <code>p_geno</code> and <code>p_interact</code>, with an F reference that keeps them calibrated at small n.</p></div>
       <div class="card"><span class="eyebrow">Optional</span><h3>Bootstrap, local ancestry, curves</h3>
         <p>A parametric bootstrap draw per SNP for calibration, ancestry-specific effects in admixed samples, and β(condition) curves for continuous conditions.</p></div>
     </div>

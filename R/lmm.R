@@ -9,6 +9,16 @@
 ## full data the intercept fits that direction exactly and the likelihood grows
 ## without bound as sigma2 -> 0, so the reported log-likelihoods are arbitrary.
 
+# p-value of the likelihood ratio of two nested ML fits: l1 (p1 fixed effects in all, X0 included) vs l0, df the
+# number of tested columns, n the number of contrasts. 2 (l1 - l0) referred to chi-square(df) is anti-conservative
+# at small n (the ML statistic is about n / (n - p1) times too large: lambda ~1.08 per df at n = 574, p1 = 40), so
+# it is converted to F = (exp(2 (l1 - l0) / n) - 1) (n - p1) / df on (df, n - p1) df, which is exact for one variance
+# component (OLS: exp(LR / n) = RSS0 / RSS1) and close with a kernel, h being fitted in each model.
+lrt_p = function(l1, l0, df, n, p1) {
+  df2 = pmax(n - p1, 1)
+  stats::pf(expm1(pmax(0, l1 - l0) * 2 / n) * df2 / pmax(df, 1), pmax(df, 1), df2, lower.tail = FALSE)
+}
+
 # Eigen-decomposition of K restricted to the contrasts: vectors = Q V
 # (N x N-1, Q an orthonormal basis of the complement of 1). Refuses a kernel
 # that is not positive semi-definite. Q is the Householder reflection

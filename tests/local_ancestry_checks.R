@@ -219,18 +219,20 @@ check("G x basis on 3 carriers: df 2 + 3 (not 3 + 3), anc0 curve and joint test 
       r4$df_interact[1] == 5 && all(r4$df_interact[-1] == 6) && is.na(r4$p_interact_anc0[1]) &&
         is.na(r4$beta_curve_anc0_1[1]) && !anyNA(r4$beta_curve_anc2_1))
 
-# 5. calibration under the null with LA and a spline condition: one random SNP per gene, independent y per gene. The ML
-#    LRT on ~9 df is mildly anti-conservative at small n (lambda ~1.25 at n = 300, ~1.09 at n = 574 over 2000 genes):
-#    the band catches the collinearity failure (p ~ 0), not that.
+# 5. calibration under the null with LA and a spline condition: one random SNP per gene, independent y per gene. The
+#    LRTs use an F reference (lrt_p); with chi-square they were anti-conservative at small n (here lambda of p_interact
+#    ~1.4 on ~9 df). The band also catches the collinearity failure (p ~ 0).
 set.seed(32)
 ng = 300; Y5 = matrix(rnorm(ng * ni), ng, dimnames = list(paste0("g", 1:ng), ids4)); Y5 = Y5 + rep(B4[, 2], each = ng)
 gl5 = data.frame(geneid = rownames(Y5), chr = "1", left = 1000 + sample(ns, ng, TRUE), right = 0); gl5$right = gl5$left
 r5 = map_interaction_qtl(Y5, NULL, gl5, sl4, anno4, normalization_approach = "none", cisdist = 0.5, local_ancestry = la4,
                          permutation_approach = "none")
 p5 = r5$p_interact[!is.na(r5$p_interact)]
-lam5 = median(qchisq(p5, 1, lower.tail = FALSE)) / qchisq(0.5, 1)
-check("null calibration (LA + ns(age, 3)): lambda ~ 1, no extreme p", length(p5) > 250 && lam5 > 0.8 && lam5 < 1.45 &&
-        min(p5) > 1e-5, sprintf("(%d genes, lambda %.2f, min p %.2g)", length(p5), lam5, min(p5)))
+lam = function(p) median(qchisq(p, 1, lower.tail = FALSE)) / qchisq(0.5, 1)
+lam5 = lam(p5); lam5g = lam(r5$p_geno[!is.na(r5$p_geno)])
+check("null calibration (LA + ns(age, 3)): lambda ~ 1, no extreme p", length(p5) > 250 && lam5 > 0.8 && lam5 < 1.2 &&
+        lam5g > 0.8 && lam5g < 1.2 && min(p5) > 1e-5,
+      sprintf("(%d genes, lambda p_interact %.2f, p_geno %.2f, min p %.2g)", length(p5), lam5, lam5g, min(p5)))
 
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")

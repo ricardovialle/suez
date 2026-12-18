@@ -133,7 +133,9 @@ get_cis_geno.matrix = function(genotype, chrom, left, right, snploc, genome_buil
 #'
 #' @return data.frame, one row per gene x SNP: `l0`, `l_geno`, `l_interact` (log-likelihoods of the
 #' contrasts under the no-genotype, genotype and genotype x condition models), `p_geno` (LRT, df 1),
-#' `df_interact` and `p_interact` (LRT of `l_interact` vs `l_geno`), `beta_geno` and `se_geno` (GLS
+#' `df_interact` and `p_interact` (LRT of `l_interact` vs `l_geno`; every LRT p-value uses an F reference,
+#' F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df, n contrasts and p fixed effects of the larger model,
+#' exact for OLS and calibrated at small n where chi-square is not), `beta_geno` and `se_geno` (GLS
 #' genotype effect per ALT allele and its SE at the fitted variances), and for
 #' `permutation_approach = "boot"` `l_boot_geno` and `l_boot_interact` (one parametric bootstrap draw
 #' under the genotype model: 2 * (l_boot_interact - l_boot_geno) is a null draw of the interaction LR).
@@ -366,8 +368,9 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
     # columns as a list (data.frame() + 8 `$<-` cost ~0.5 ms per gene)
     S = nrow(m)
     gene_results = list(gene=rep(gene, S), cis_snp=colnames(G), l0=rep(fit$l0, S), l_geno=m[,1], l_interact=m[,2],
-                        p_geno=pchisq(pmax(0, 2*(m[,1]-fit$l0)), 1, lower.tail=F), df_interact=as.integer(m[,3]),
-                        p_interact=pchisq(pmax(0, 2*(m[,2]-m[,1])), m[,3], lower.tail=F), beta_geno=m[,4], se_geno=m[,5])
+                        p_geno=lrt_p(m[,1], fit$l0, 1, length(Uy), ncol(UX0) + 1), df_interact=as.integer(m[,3]),
+                        p_interact=ifelse(m[,3] > 0, lrt_p(m[,2], m[,1], m[,3], length(Uy), ncol(UX0) + 1 + m[,3]), NA_real_),
+                        beta_geno=m[,4], se_geno=m[,5])
     if (permutation_approach=="boot") {
       # parametric bootstrap under the genotype (no-interaction) model, one draw per SNP
       gene_results$l_boot_geno = m[,6]

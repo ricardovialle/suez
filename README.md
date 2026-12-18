@@ -58,7 +58,7 @@ confounders together), and refits the variance components exactly for every SNP.
 | Hidden confounders | PEER factors / PCs regressed out first, as fixed covariates | latent factors learned in step 1 as part of the random effect, shared by all genes |
 | Relatedness | usually ignored, or a separate mixed-model tool | kinship / GRM in the same covariance |
 | Variance components | none (OLS), or estimated once under the null (EMMAX-style) | re-estimated for each SNP and model by exact maximum likelihood |
-| Null calibration | permutations (FastQTL beta approximation for gene-level p) | chi-square LRT, optional parametric bootstrap per SNP |
+| Null calibration | permutations (FastQTL beta approximation for gene-level p) | LRT with an F reference (exact for OLS, calibrated at small n), optional parametric bootstrap per SNP |
 | Speed | very fast: one vectorised regression per SNP (tensorQTL also runs on GPUs) | ~1,700-35,000 tests per second per core (see [timings](#parallel-processing-and-reproducibility)) |
 
 A head-to-head benchmark on the same simulated data (tensorQTL on CPU and GPU, 200-4,000 samples, up to 1M cis
@@ -237,13 +237,19 @@ A data.frame with one row per tested gene x SNP:
 | `l0` | log-likelihood of the model without genotype (condition effects only) |
 | `l_geno` | log-likelihood with the genotype added |
 | `l_interact` | log-likelihood with the genotype and genotype x condition terms |
-| `p_geno` | p-value of the genotype effect: likelihood-ratio test of `l_geno` vs `l0`, 1 df |
+| `p_geno` | p-value of the genotype effect: likelihood-ratio test of `l_geno` vs `l0`, 1 df, F reference (see below) |
 | `df_interact` | degrees of freedom of the interaction test: 1 for a numeric condition, (levels - 1) for a factor |
 | `p_interact` | p-value of the genotype x condition (response eQTL) effect: LRT of `l_interact` vs `l_geno` |
 | `beta_geno`, `se_geno` | genotype effect per ALT allele, averaged over conditions, and its standard error (GLS, in normalized expression units) |
 | `l_boot_geno`, `l_boot_interact` | `permutation_approach = "boot"` only: log-likelihoods of the genotype and interaction models on one dataset simulated under the genotype-only model |
 
 Log-likelihoods leave out constants; only their differences are meaningful. A fit that fails gives `NA`.
+
+Every likelihood-ratio p-value (`p_geno`, `p_interact`, and `p_het`, `p_interact_het` in local-ancestry mode) refers
+the ratio to an F distribution, F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df, with n the number of contrasts
+(samples - 1) and p the fixed effects of the larger model. It equals the nested-model F test for OLS. A chi-square
+reference is anti-conservative at small n: with 574 samples and 40 covariates the null statistic is about 8% too
+large, lambda 1.13 for a 4-ancestry G x age test and 1.3 for G x ns(age, 3) (suez <= 0.5 used chi-square).
 
 `suez` does not write the results to disk; save them yourself, for example:
 

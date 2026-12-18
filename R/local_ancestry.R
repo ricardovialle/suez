@@ -141,9 +141,10 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
   fit = .Call(suez_fit_models, U, lambda, Uy, UX0, cols, models, if (do_boot) 3L else -1L, if (do_boot) 4L else -1L,
               as.integer(cov_models), if (curves) q else 0L)
   ll = fit$ll; np = fit$npar; colnames(ll) = colnames(np) = names(models)
-  test = function(a, b) {
+  nc = length(Uy)
+  test = function(a, b) {   # LRT of model a vs nested b, F reference (lrt_p)
     df = np[, a] - np[, b]
-    list(df = as.integer(df), p = ifelse(df > 0, pchisq(pmax(0, 2 * (ll[, a] - ll[, b])), pmax(df, 1), lower.tail = FALSE), NA_real_))
+    list(df = as.integer(df), p = ifelse(df > 0, lrt_p(ll[, a], ll[, b], df, nc, ncol(UX0) + np[, a]), NA_real_))
   }
   tg = test("M1", "M0"); th = test("M1", "M1s"); ti = test("M2", "M1c"); tih = test("M2", "M2s")
   out = data.frame(gene = gene, cis_snp = rownames(D[[1]]), l0 = ll[, "M0"], l_geno = ll[, "M1"],
@@ -153,7 +154,6 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
   if (q == 0) out[c("l_interact_null", "l_interact", "l_interact_shared", "p_interact", "p_interact_het")] = NA_real_
   # Wald SEs use the residual variance on nc - p degrees of freedom and a t reference, as lm() (and
   # Tractor) do: with the default kernel and one sample per individual the results equal Tractor's.
-  nc = length(Uy)
   rdf = function(m) pmax(nc - ncol(UX0) - np[, m], 1)
   wald = function(b, s, df) 2 * pt(-abs(b / s), df)
   df1 = rdf("M1"); df2 = rdf("M2")

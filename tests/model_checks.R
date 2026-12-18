@@ -6,6 +6,7 @@
 #   2. GLS effect sizes, bootstrap columns
 #   3. a bimodal likelihood in h (two near-equal peaks)
 #   4. errors: non-PSD kernel, unidentifiable residual variance
+#   5. one sample per individual, default kernel: p_geno and p_interact equal lm's F tests (LRT with F reference)
 suppressPackageStartupMessages({ library(suez); library(doMC) })
 registerDoMC(1)
 fails = 0
@@ -291,6 +292,24 @@ for (K in list(Kt, NULL)) {
   check(sprintf("identical results at 1/2/4/8 threads (%s kernel, %d SNPs)", if (is.null(K)) "default" else "GRM",
                 nrow(r1)), all(same) && nrow(r1) == 300 && !anyNA(r1$l_boot_geno))
 }
+
+# 5. one sample per individual and the default kernel (K = I): the fit is OLS, and the LRT p-values (F reference,
+#    lrt_p) equal the nested-model F tests of lm()
+set.seed(55)
+n5 = 120; ns5 = 20; ids5 = paste0("i", 1:n5)
+G5 = matrix(rbinom(ns5 * n5, 2, 0.3), ns5, dimnames = list(paste0("s", 1:ns5), ids5))
+anno5 = data.frame(individual = ids5, condition = rnorm(n5)); cov5 = matrix(rnorm(n5 * 4), n5)
+Y5 = matrix(rnorm(n5), 1, dimnames = list("g1", ids5))
+r5 = map_interaction_qtl(Y5, G5, data.frame(geneid = "g1", chr = "1", left = 1, right = 1),
+                         data.frame(snpid = rownames(G5), chr = "1", pos = 1:ns5), anno5, normalization_approach = "none",
+                         permutation_approach = "none", cisdist = 1e6, covariates = cov5)
+y5 = Y5[1, ]; c5 = anno5$condition
+ref5 = t(sapply(r5$cis_snp, function(s) { g = G5[s, ]
+  m0 = lm(y5 ~ c5 + cov5); m1 = lm(y5 ~ c5 + cov5 + g); m2 = lm(y5 ~ c5 + cov5 + g + g:c5)
+  c(anova(m0, m1)[2, "Pr(>F)"], anova(m1, m2)[2, "Pr(>F)"]) }))
+w5 = max(abs(log(cbind(r5$p_geno, r5$p_interact) / ref5)))
+check("one sample per individual: p_geno, p_interact = lm F tests", nrow(r5) == ns5 && w5 < 1e-6,
+      sprintf("(max |log ratio| %.2g)", w5))
 
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")
