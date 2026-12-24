@@ -104,7 +104,10 @@ redundant_xc = function(x, C, tol = 1e-8) {
 #   M1  LA + G_1..G_k             M2  M1c + G_1..G_k x C
 #   M1s LA + (G_1 + ... + G_k)    M2s M1c + (G_1 + ... + G_k) x C
 # LA = haplotype counts of the first k-1 ancestries, G_a = ALT dosage on ancestry-a haplotypes.
-la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold, curve_at = NULL, sdC = NULL) {
+# X0 projected out: U, lambda from kernel_eigen(K, X0) and UX0 with no columns. curve_at then also needs that eig, made
+# with curve_cols = ncol(C), and the gene's unrotated y (mu_curve_*).
+la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold, curve_at = NULL, sdC = NULL,
+                   eig = NULL, y = NULL) {
   k = length(D); anc = names(D); ind = anno$individual; q = ncol(C)
   Gt = Reduce(`+`, D)[, unique(ind), drop = FALSE]             # SNPs x individuals, total ALT dosage
   keep = rowSums(Gt) >= 5 & rowSums(Gt != Gt[, 1]) > 0   # >= 5 ALT alleles, not constant
@@ -133,13 +136,16 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
   }
   models = list(M0 = iLA, M1 = c(iLA, iG), M1s = c(iLA, iGs), M1c = c(iLA, iG, iLAc),
                 M2 = c(iLA, iG, iLAc, iGc), M2s = c(iLA, iG, iLAc, iGsc))
-  curves = !is.null(curve_at)
+  curves = !is.null(curve_at); proj = curves && ncol(UX0) == 0
+  if (proj && (is.null(eig$curve) || is.null(y)))
+    stop("curve_at with the condition projected out needs eig = kernel_eigen(K, X0, curve_cols = ncol(C)) and y.", call. = FALSE)
+  cx = if (curves && !proj) q else 0L
   if (curves) models$Mx = integer(0)   # X0 only: the condition trajectory mu
   # covariances: M2 (per-ancestry joint interaction tests, beta curves), Mx (mu curve, first q columns of X0)
   cov_models = c(if (q > 1 || curves) 4L, if (curves) 6L)
   do_boot = boot && q > 0
   fit = .Call(suez_fit_models, U, lambda, Uy, UX0, cols, models, if (do_boot) 3L else -1L, if (do_boot) 4L else -1L,
-              as.integer(cov_models), if (curves) q else 0L)
+              as.integer(cov_models), cx)
   ll = fit$ll; np = fit$npar; colnames(ll) = colnames(np) = names(models)
   nc = length(Uy)
   test = function(a, b) {   # LRT of model a vs nested b, F reference (lrt_p)
@@ -174,7 +180,7 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
   }
   if (length(cov_models)) {
     # per ancestry, from M2: per-allele effects of G_a, G_a x C_1..C_q and their covariance (residual-df scaled)
-    cx = if (curves) q else 0L; d = cx + length(models$M2); V2 = fit$cov[[1]]; S = nrow(V2)
+    d = cx + length(models$M2); V2 = fit$cov[[1]]; S = nrow(V2)
     for (a in seq_len(k)) {
       pos = c((k - 1) + a, (k - 1) + k + q * (k - 1) + (seq_len(q) - 1) * k + a)   # within M2's terms
       sc = cbind(apply(Gs[[a]], 2, sd), matrix(sapply(seq_len(q), function(j) apply(Gs[[a]] * C[, j], 2, sd)), S))   # S x (1+q)
@@ -192,7 +198,11 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
       }, 0)
       if (curves) out = add_curve(out, paste0("beta_curve_", anc[a], "_"), b, V, cbind(1, curve_at))
     }
-    if (curves) out = mu_curve(out, fit$bx[[2]][1, ], matrix(fit$cov[[2]][1, ], q), sdC, curve_at, S)
+    if (curves) {
+      mu = if (proj) null_coef(eig, y, Uy, fit$s2[[2]][1, 1], fit$s2[[2]][1, 2]) else
+        list(b = fit$bx[[2]][1, ], V = matrix(fit$cov[[2]][1, ], q))
+      out = mu_curve(out, mu$b, mu$V, sdC, curve_at, S)
+    }
   }
   if (do_boot) { out$l_boot_interact_null = fit$ll_boot[, 1]; out$l_boot_interact = fit$ll_boot[, 2] }
   out

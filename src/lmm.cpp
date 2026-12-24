@@ -760,14 +760,40 @@ static MatrixXd rotate(const Eigen::Map<MatrixXd>& U, const MatrixXd& M, int nt)
 // The default kernel's structured basis (R/lmm.R zz_contrast_basis) comes as a sparse CSC list (i, p, x, dim):
 // U'M in O(nnz(U) S), nnz ~ N log2 N.
 typedef Eigen::Map<const Eigen::SparseMatrix<double>> SpMap;
-static SpMap sp_map(SEXP L_) {
+// With covariates projected out (R/lmm.R zz_project) the list also has groups, free, act, W: z = U'M, then in each
+// tied-eigenvalue group (rows from t0) z <- (I - V T V')'z, which leaves the covariates in the rows `act` only; the
+// result is the rows `free` of z, then W' z[act]. O(nnz + N p) per column instead of a dense N x N product.
+struct SpBasis {
+  SpMap U; struct Grp { int t0; MatrixXd V, T; }; std::vector<Grp> g;
+  bool tail = false; Rcpp::IntegerVector free, act; MatrixXd W;
+  explicit SpBasis(const SpMap& u) : U(u) {}
+  MatrixXd cross(const MatrixXd& M) const {
+    if (!tail) return U.transpose() * M;
+    MatrixXd Z = U.transpose() * M;
+    for (const Grp& k : g) { auto z = Z.middleRows(k.t0, k.V.rows()); const MatrixXd a = k.T.transpose() * (k.V.transpose() * z); z.noalias() -= k.V * a; }
+    const int nf = free.size(), na = act.size(); MatrixXd A(na, M.cols()), R(nf + W.cols(), M.cols());
+    for (int c = 0; c < M.cols(); ++c) { for (int i = 0; i < nf; ++i) R(i, c) = Z(free[i], c); for (int i = 0; i < na; ++i) A(i, c) = Z(act[i], c); }
+    if (W.cols()) R.bottomRows(W.cols()).noalias() = W.transpose() * A;
+    return R;
+  }
+};
+static SpBasis sp_map(SEXP L_) {
   Rcpp::List L(L_); Rcpp::IntegerVector i = L["i"], p = L["p"], d = L["dim"]; Rcpp::NumericVector x = L["x"];
-  return SpMap(d[0], d[1], x.size(), p.begin(), i.begin(), x.begin());
+  SpBasis B(SpMap(d[0], d[1], x.size(), p.begin(), i.begin(), x.begin()));
+  if (L.containsElementNamed("act")) {
+    B.tail = true; B.free = L["free"]; B.act = L["act"]; B.W = Rcpp::as<MatrixXd>(L["W"]); Rcpp::List G = L["groups"];
+    for (int k = 0; k < G.size(); ++k) { Rcpp::List q = G[k]; B.g.push_back({Rcpp::as<int>(q["t0"]), Rcpp::as<MatrixXd>(q["V"]), Rcpp::as<MatrixXd>(q["T"])}); }
+  }
+  return B;
 }
-static MatrixXd rotate_all(const SpMap& U, const MatrixXd& M, int = 1) {   // O(nnz S): not threaded
+static MatrixXd rotate_all(const SpBasis& U, const MatrixXd& M, int = 1) {   // O(nnz S): not threaded
   if (!M.allFinite()) Rcpp::stop("non-finite genotype or term values (impute missing genotypes first)");
-  return U.transpose() * M;
+  return U.cross(M);
 }
+// U may be a basis with covariates projected out: a standardized column (squared norm N - 1) in their span rotates to
+// rounding noise, which must be an absent term, not a tested one. Same tolerance as COLLINEAR (1 - R^2). Never true
+// for the full contrast basis, which keeps the norm.
+static bool spanned(const MatrixXd& R, int s, int N) { return R.col(s).squaredNorm() <= COLLINEAR * (N - 1); }
 static MatrixXd rotate_all(const Eigen::Map<MatrixXd>& U, const MatrixXd& M, int nt = 1) {
   MatrixXd R(U.cols(), M.cols());
   for (int c0 = 0; c0 < M.cols(); c0 += 256) {
@@ -845,16 +871,18 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
 
   // standardized genotype and interaction columns, made and rotated per chunk (LazyRotated)
   VectorXd gsd(S); std::vector<std::vector<bool>> iok(q, std::vector<bool>(S)); VectorXi df = VectorXi::Zero(S);
-  std::vector<std::vector<double>> isd(q, std::vector<double>(S));
+  std::vector<std::vector<double>> isd(q, std::vector<double>(S)); std::vector<bool> gin(S);   // gin: G in the span of projected covariates
   auto load = [&](int c0, int w) {
     std::vector<MatrixXd> R;
     MatrixXd Gc = G.middleCols(c0, w);
     for (int s = 0; s < w; ++s) standardize(Gc.col(s), gsd[c0 + s]);
     R.push_back(pre ? take(0, c0, w) : rotate_all(U, Gc, nt)); Gc.resize(0, 0);
+    for (int s = 0; s < w; ++s) if (spanned(R[0], s, G.rows())) { R[0].col(s).setZero(); gin[c0 + s] = true; }
     for (int j = 0; j < q; ++j) {
       MatrixXd Ic = G.middleCols(c0, w).array().colwise() * C.col(j).array();
       for (int s = 0; s < w; ++s) { const int t = c0 + s; iok[j][t] = standardize(Ic.col(s), isd[j][t]); if (!iok[j][t]) Ic.col(s).setZero(); else ++df[t]; }
       R.push_back(pre ? take(1 + j, c0, w) : rotate_all(U, Ic, nt));
+      for (int s = 0; s < w; ++s) if (iok[j][c0 + s] && spanned(R[1 + j], s, G.rows())) { R[1 + j].col(s).setZero(); iok[j][c0 + s] = false; --df[c0 + s]; }
     }
     return R;
   };
@@ -901,13 +929,13 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
         VectorXd v1 = VV[0].row(sl).transpose(); k.f1[sl] = refine(P, make_model(bd, sl, cols1()), v1.data()); ok_nested(k.f1[sl], f0);
         if (!k.f1[sl].ok) continue;
         o(s, 0) = k.f1[sl].value;
-        VectorXd be, se; wald(P, be, se); o(s, 3) = be[p0] / gsd[s]; o(s, 4) = se[p0] / gsd[s];
+        VectorXd be, se; wald(P, be, se); if (!gin[s]) { o(s, 3) = be[p0] / gsd[s]; o(s, 4) = se[p0] / gsd[s]; }
         if (df[s] > 0) {
           VectorXd v2 = VV[1].row(sl).transpose(); Fit f2 = refine(P, make_model(bd, sl, cols2(s)), v2.data()); ok_nested(f2, k.f1[sl]);
           if (f2.ok) o(s, 1) = f2.value;
           if (f2.ok && want_cov) {
             VectorXd b2, s2; MatrixXd V2; wald(P, b2, s2, &V2);
-            std::vector<int> ix(k1g, -1); std::vector<double> sc(k1g); ix[0] = p0; sc[0] = gsd[s];
+            std::vector<int> ix(k1g, -1); std::vector<double> sc(k1g); if (!gin[s]) ix[0] = p0; sc[0] = gsd[s];
             int nxt = p0 + 1; for (int j = 0; j < q; ++j) if (iok[j][s]) { ix[1 + j] = nxt++; sc[1 + j] = isd[j][s]; }
             auto g = [&](int j) -> double& { return GX[s + (size_t)S * j]; };
             for (int a = 0; a < k1g; ++a) {
@@ -948,7 +976,7 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
     });
   }
   Rcpp::List res = Rcpp::List::create(Rcpp::Named("l0") = f0.value, Rcpp::Named("res") = out);
-  if (want_cov) { res["b0"] = b0; res["V0"] = V0; res["gx"] = gx; }
+  if (want_cov) { res["b0"] = b0; res["V0"] = V0; res["gx"] = gx; res["s2"] = Rcpp::NumericVector::create(f0.s2k, f0.s2); }
   return res;
 }
 
@@ -1081,10 +1109,10 @@ static Rcpp::List fit_models(const UT& U, const VectorXd& lam_, const VectorXd& 
   Rcpp::NumericMatrix lb(S, 2); std::fill(lb.begin(), lb.end(), NA_REAL);
   // cov_models: per SNP, beta of the first cx X0 columns and the covariance (column-major) of those and the model's
   // terms, standardized scale; NA for a dropped term
-  std::vector<int> covi(M, -1); std::vector<Rcpp::NumericMatrix> cvm, bxm;
+  std::vector<int> covi(M, -1); std::vector<Rcpp::NumericMatrix> cvm, bxm, s2m;   // s2m: sigma2_k, sigma2
   for (int i = 0; i < cov_models.size(); ++i) {
     const int m = cov_models[i], d = cx + mods[m].size(); covi[m] = i;
-    cvm.emplace_back(S, d * d); bxm.emplace_back(S, cx);
+    cvm.emplace_back(S, d * d); bxm.emplace_back(S, cx); s2m.emplace_back(S, 2); std::fill(s2m[i].begin(), s2m[i].end(), NA_REAL);
     std::fill(cvm[i].begin(), cvm[i].end(), NA_REAL); std::fill(bxm[i].begin(), bxm[i].end(), NA_REAL);
   }
   const bool boot = boot_null >= 0;
@@ -1093,7 +1121,9 @@ static Rcpp::List fit_models(const UT& U, const VectorXd& lam_, const VectorXd& 
   const int nper = p0 * nc + nc * (nc + 1) / 2 + nc + p0 + 1;
   const int SB = std::max(16, std::min(256, (int)(MOMENT_BYTES / (8.0 * sp.RM() * nper))));
   auto load = [&](int c0, int w) {   // term columns rotated per chunk (LazyRotated)
-    std::vector<MatrixXd> R; for (int j = 0; j < nc; ++j) R.push_back(rotate_all(U, MatrixXd(C[j].middleCols(c0, w)))); return R; };
+    std::vector<MatrixXd> R; for (int j = 0; j < nc; ++j) {
+      R.push_back(rotate_all(U, MatrixXd(C[j].middleCols(c0, w)))); for (int s = 0; s < w; ++s) if (spanned(R[j], s, C[j].rows())) R[j].col(s).setZero(); }
+    return R; };
   LazyRotated lr;
   for (int s0 = 0; s0 < S; s0 += SB) {
     const int sb = std::min(SB, S - s0);
@@ -1119,6 +1149,7 @@ static Rcpp::List fit_models(const UT& U, const VectorXd& lam_, const VectorXd& 
           VectorXd be, sev; MatrixXd Vb; wald(PR, be, sev, covi[m] >= 0 ? &Vb : nullptr);
           for (size_t k = 0; k < use.size(); ++k) { beta[m](s, use[k]) = be[p0 + k]; se[m](s, use[k]) = sev[p0 + k]; }
           if (covi[m] >= 0) {
+            s2m[covi[m]](s, 0) = f.s2k; s2m[covi[m]](s, 1) = f.s2;
             const int d = cx + mods[m].size(); std::vector<int> ix(d, -1);
             for (int e = 0; e < cx; ++e) { ix[e] = e; bxm[covi[m]](s, e) = be[e]; }
             for (size_t k = 0; k < use.size(); ++k) ix[cx + use[k]] = p0 + k;
@@ -1146,9 +1177,9 @@ static Rcpp::List fit_models(const UT& U, const VectorXd& lam_, const VectorXd& 
   Rcpp::List res = Rcpp::List::create(Rcpp::Named("ll") = ll, Rcpp::Named("npar") = npar, Rcpp::Named("beta") = betas, Rcpp::Named("se") = ses);
   if (boot) res["ll_boot"] = lb;
   if (cov_models.size()) {
-    Rcpp::List cv(cov_models.size()), bx(cov_models.size());
-    for (int i = 0; i < cov_models.size(); ++i) { cv[i] = cvm[i]; bx[i] = bxm[i]; }
-    res["cov"] = cv; res["bx"] = bx;
+    Rcpp::List cv(cov_models.size()), bx(cov_models.size()), s2(cov_models.size());
+    for (int i = 0; i < cov_models.size(); ++i) { cv[i] = cvm[i]; bx[i] = bxm[i]; s2[i] = s2m[i]; }
+    res["cov"] = cv; res["bx"] = bx; res["s2"] = s2;
   }
   return res;
 }
@@ -1168,7 +1199,7 @@ extern "C" SEXP suez_fit_models(SEXP U, SEXP lambda, SEXP Uy, SEXP UX0, SEXP col
 
 extern "C" SEXP suez_sp_crossprod(SEXP U, SEXP M) {
   BEGIN_RCPP
-  return Rcpp::wrap(MatrixXd(sp_map(U).transpose() * Rcpp::as<Eigen::Map<MatrixXd>>(M)));
+  return Rcpp::wrap(sp_map(U).cross(Rcpp::as<Eigen::Map<MatrixXd>>(M)));
   END_RCPP
 }
 

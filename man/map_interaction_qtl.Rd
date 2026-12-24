@@ -20,7 +20,8 @@ map_interaction_qtl(
   maf_threshold = 0,
   local_ancestry = NULL,
   covariates = NULL,
-  curve_at = NULL
+  curve_at = NULL,
+  project_covariates = TRUE
 )
 }
 \arguments{
@@ -70,6 +71,12 @@ the residual df as the other ancestry SEs) and `mu_curve_x`, `se_mu_curve_x` (ex
 no-genotype model, the same on every row of a gene, relative to the condition whose row of `curve_at` is
 0, e.g. the lower boundary knot of `ns()`, since the intercept is not estimated). SEs are GLS SEs at the
 fitted variances.}
+
+\item{project_covariates}{TRUE (default): the condition and \code{covariates} are projected out of the data and the
+kernel once, before the per-SNP fits. The variance components are then REML with respect to them, and the time
+per SNP does not grow with the number of covariates. FALSE: they stay in every fit as fixed effects estimated by
+maximum likelihood (suez <= 0.5), which underestimates the variances when there are many. For ordinary regression
+(no kernel variance) the p-values are the same.}
 }
 \value{
 data.frame, one row per gene x SNP: `l0`, `l_geno`, `l_interact` (log-likelihoods of the
@@ -86,7 +93,8 @@ Response (e)QTL mapping
 }
 \details{
 Model: y = X b + e, e ~ N(0, sigma2_k * K + sigma2 * I), K = `sample_kernel`, fitted by
-maximum likelihood on the N-1 contrasts orthogonal to the intercept (REML for the intercept only),
+maximum likelihood on the contrasts orthogonal to the intercept, the condition and the covariates (REML for
+them; genotype terms by ML; for the intercept only with \code{project_covariates = FALSE}),
 so a kernel with K 1 = 0 (a GRM from centred genotypes) is handled. Each fit maximises the
 likelihood exactly: b and the total variance have closed forms given h = sigma2_k / (sigma2_k +
 sigma2), and h is found by a grid in log10(sigma2_k / sigma2) followed by Newton steps around

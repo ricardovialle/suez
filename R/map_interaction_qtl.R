@@ -95,9 +95,15 @@ get_cis_geno.matrix = function(genotype, chrom, left, right, snploc, genome_buil
 #'   no-genotype model, the same on every row of a gene, relative to the condition whose row of `curve_at` is
 #'   0, e.g. the lower boundary knot of `ns()`, since the intercept is not estimated). SEs are GLS SEs at the
 #'   fitted variances.
+#' @param project_covariates TRUE (default): the condition and `covariates` are projected out of the data and the
+#'   kernel once, before the per-SNP fits. The variance components are then REML with respect to them, and the time
+#'   per SNP does not grow with the number of covariates. FALSE: they stay in every fit as fixed effects estimated by
+#'   maximum likelihood (suez <= 0.5), which underestimates the variances when there are many. For ordinary regression
+#'   (no kernel variance) the p-values are the same.
 #'
 #' @details Model: y = X b + e, e ~ N(0, sigma2_k * K + sigma2 * I), K = `sample_kernel`, fitted by
-#' maximum likelihood on the N-1 contrasts orthogonal to the intercept (REML for the intercept only),
+#' maximum likelihood on the contrasts orthogonal to the intercept, the condition and the covariates (REML for
+#' them; genotype terms by ML; for the intercept only with `project_covariates = FALSE`),
 #' so a kernel with K 1 = 0 (a GRM from centred genotypes) is handled. Each fit maximises the
 #' likelihood exactly: b and the total variance have closed forms given h = sigma2_k / (sigma2_k +
 #' sigma2), and h is found by a grid in log10(sigma2_k / sigma2) followed by Newton steps around
@@ -145,7 +151,7 @@ get_cis_geno.matrix = function(genotype, chrom, left, right, snploc, genome_buil
 map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_kernel=NULL, 
                                normalization_approach="qq", permutation_approach="boot", cisdist=1e5, 
                                checkpoint_dir=NULL, debug=F, genome_build= "GRCh38", maf_threshold = 0,
-                               local_ancestry=NULL, covariates=NULL, curve_at=NULL) {
+                               local_ancestry=NULL, covariates=NULL, curve_at=NULL, project_covariates=TRUE) {
 
   if (normalization_approach=="qq") {
     input=quantile_normalize(input)
@@ -188,14 +194,6 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
 
 
 
-  cat("Performing initial eigendecomposition...\n")
-  # N-1 contrasts orthogonal to the intercept; default kernel Z Z' (same individual): analytic sparse basis
-  eig = if (is.null(sample_kernel)) zz_contrast_basis(anno$individual) else kernel_contrast_eigen(sample_kernel)
-  if (is.null(sample_kernel)) eig$vectors = eig$U
-  U=eig$vectors
-  lambda=eig$values
-  sample_kernel=NULL   # not used below: frees the default kernel (N x N) during the gene loop
-
   # GxE multipliers: the numeric condition (one column per column of a basis matrix, e.g. splines::ns(age)),
   # or indicators of the non-reference levels; genotype x column j is the interaction term j
   # (as in model.matrix(~ geno:condition)). A single condition (e.g. a constant) gives a plain eQTL map.
@@ -224,7 +222,22 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
   }
   no_geno = no_geno[, apply(no_geno, 2, sd) > 0, drop=F] # intercept: removed by the contrasts
   X0 = standardize_cols(no_geno)
-  UX0 = crossprod_U(U, X0)
+
+  cat("Performing initial eigendecomposition...\n")
+  # contrasts orthogonal to the intercept and (project_covariates) to X0, which then leaves the fits; default kernel
+  # Z Z' (same individual): analytic sparse basis
+  curve_cols = if (is.null(curve_at)) 0 else df_interact
+  eig = if (!is.null(sample_kernel)) {
+    if (project_covariates) kernel_eigen(sample_kernel, X0, curve_cols) else kernel_contrast_eigen(sample_kernel)
+  } else {
+    e = zz_contrast_basis(anno$individual); e$vectors = e$U
+    if (project_covariates && ncol(X0)) zz_project(e, X0, anno$individual, curve_cols) else e
+  }
+  if (project_covariates) X0 = X0[, 0, drop = FALSE]
+  U=eig$vectors
+  lambda=eig$values
+  sample_kernel=NULL   # not used below: frees the kernel (N x N) during the gene loop
+  UX0 = if (ncol(X0)) crossprod_U(U, X0) else matrix(0, length(lambda), 0)
 
   # condition varying within individual => GxE columns can fit the kernel's null directions
   within = any(tapply(cond_key, anno$individual, function(x) length(unique(x)) > 1))
@@ -317,9 +330,9 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
         perm = sample(ncol(D[[1]]))
         D = lapply(D, function(m) { colnames(m) = colnames(m)[perm]; m }); H = lapply(H, function(m) { colnames(m) = colnames(m)[perm]; m })
       }
-      Uy = drop(crossprod_U(U, as.numeric(input[g_row[j],])))
+      y = as.numeric(input[g_row[j],]); Uy = drop(crossprod_U(U, y))
       gene_results = la_gene(gene, D, H, anno, C, U, lambda, Uy, UX0, permutation_approach=="boot", maf_threshold,
-                             curve_at, sdC)
+                             curve_at, sdC, eig, y)
       if (!is.null(checkpoint_dir) && !is.null(gene_results)) readr::write_tsv(gene_results, check_fn)
       return(gene_results)
     }
@@ -358,7 +371,7 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
     if (!any(keep)) return(NULL)
     G = G[, keep, drop=F]
     if (!is.null(rc$rot)) attr(G, "suez_rotated") = c(rc$rot, list(rc$col[rows[keep]]))
-    Uy = drop(crossprod_U(U, as.numeric(input[g_row[j],])))
+    y = as.numeric(input[g_row[j],]); Uy = drop(crossprod_U(U, y))
 
     if (debug) cat("Fitting", ncol(G), "SNPs...\n")
     curves = !is.null(curve_at)
@@ -378,7 +391,9 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
     }
     if (curves) {
       q = ncol(C); k1 = 1 + q
-      gene_results = mu_curve(gene_results, fit$b0[1:q], fit$V0[1:q, 1:q, drop = FALSE], sdC, curve_at, S)
+      mu = if (project_covariates) null_coef(eig, y, Uy, fit$s2[1], fit$s2[2]) else
+        list(b = fit$b0[1:q], V = fit$V0[1:q, 1:q, drop = FALSE])
+      gene_results = mu_curve(gene_results, mu$b, mu$V, sdC, curve_at, S)
       gene_results = add_curve(gene_results, "beta_curve_", fit$gx[, 1:k1, drop = FALSE], fit$gx[, -(1:k1), drop = FALSE],
                                cbind(1, curve_at))
     }

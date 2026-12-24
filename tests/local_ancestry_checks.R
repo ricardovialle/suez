@@ -8,6 +8,9 @@
 #   5. null calibration of p_interact with local ancestry and ns(age, 3)
 suppressPackageStartupMessages({ library(suez); library(doMC) })
 registerDoMC(1)
+# These checks are of the maximum-likelihood fits with every covariate in the model (project_covariates = FALSE); the
+# default, with the covariates projected out, is checked in tests/projection_checks.R.
+map_interaction_qtl = function(...) suez::map_interaction_qtl(..., project_covariates = FALSE)
 fails = 0
 check = function(name, ok, detail = "") {
   cat(if (isTRUE(ok)) "PASS" else "FAIL", name, detail, "\n")

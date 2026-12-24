@@ -57,7 +57,7 @@ confounders together), and refits the variance components exactly for every SNP.
 | Response eQTL test | per-condition maps compared, change scores, or a G x E term in a regression | likelihood-ratio test of the G x E term in a mixed model; factor or continuous condition |
 | Hidden confounders | PEER factors / PCs regressed out first, as fixed covariates | latent factors learned in step 1 as part of the random effect, shared by all genes |
 | Relatedness | usually ignored, or a separate mixed-model tool | kinship / GRM in the same covariance |
-| Variance components | none (OLS), or estimated once under the null (EMMAX-style) | re-estimated for each SNP and model by exact maximum likelihood |
+| Variance components | none (OLS), or estimated once under the null (EMMAX-style) | re-estimated for each SNP and model by exact maximum likelihood (REML with respect to the condition and covariates) |
 | Null calibration | permutations (FastQTL beta approximation for gene-level p) | LRT with an F reference (exact for OLS, calibrated at small n), optional parametric bootstrap per SNP |
 | Speed | very fast: one vectorised regression per SNP (tensorQTL also runs on GPUs) | ~1,700-35,000 tests per second per core (see [timings](#parallel-processing-and-reproducibility)) |
 
@@ -217,7 +217,12 @@ res = map_interaction_qtl(input, genotype, geneloc, snploc, anno,
 - Without a `sample_kernel`, the model only accounts for repeated samples of the same individual. This
   kernel's eigenvectors are built exactly (no eigen-decomposition), so it is fast even for thousands of samples.
 - `covariates`: a samples x q numeric matrix or data.frame (e.g. genotype PCs, sex, batch, global ancestry),
-  added as fixed effects to every model, in the same row order as `anno`.
+  added as fixed effects to every model, in the same row order as `anno`. By default the condition and the
+  covariates are projected out of the data and the kernel once, before the per-SNP fits
+  (`project_covariates = TRUE`): the variance components are then REML with respect to them, and the time per SNP
+  does not grow with the number of covariates. `project_covariates = FALSE` keeps them in every fit, by maximum
+  likelihood, as suez did before. Pipelines that call the per-gene fits themselves get the projected basis from
+  `kernel_eigen(K, X0)`.
 - For each gene, SNPs with `snploc$chr == chr` and `left - cisdist < pos < right + cisdist` are tested.
   SNPs with fewer than 5 ALT alleles in total, or no variation, are skipped. `maf_threshold` drops SNPs
   whose minor allele frequency is at or below the threshold.
@@ -247,7 +252,7 @@ Log-likelihoods leave out constants; only their differences are meaningful. A fi
 
 Every likelihood-ratio p-value (`p_geno`, `p_interact`, and `p_het`, `p_interact_het` in local-ancestry mode) refers
 the ratio to an F distribution, F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df, with n the number of contrasts
-(samples - 1) and p the fixed effects of the larger model. It equals the nested-model F test for OLS. A chi-square
+(samples - 1, less the covariates projected out) and p the fixed effects of the larger model fitted on them. It equals the nested-model F test for OLS. A chi-square
 reference is anti-conservative at small n: with 574 samples and 40 covariates the null statistic is about 8% too
 large, lambda 1.13 for a 4-ancestry G x age test and 1.3 for G x ns(age, 3) (suez <= 0.5 used chi-square).
 

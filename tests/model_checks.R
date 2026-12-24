@@ -10,6 +10,9 @@
 #   6. suez_fit_gene(cov = TRUE)$gx: G x C effects and SEs equal per-SNP refits with G x C as the tested column
 suppressPackageStartupMessages({ library(suez); library(doMC) })
 registerDoMC(1)
+# These checks are of the maximum-likelihood fits with every covariate in the model (project_covariates = FALSE); the
+# default, with the covariates projected out, is checked in tests/projection_checks.R.
+map_interaction_qtl = function(...) suez::map_interaction_qtl(..., project_covariates = FALSE)
 fails = 0
 check = function(name, ok, detail = "") {
   cat(if (isTRUE(ok)) "PASS" else "FAIL", name, detail, "\n")

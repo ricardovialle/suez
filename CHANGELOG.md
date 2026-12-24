@@ -1,5 +1,28 @@
 # Changelog
 
+## Condition and covariates projected out by default (ML -> REML with respect to them)
+
+- `map_interaction_qtl(project_covariates = TRUE)`, the new default in standard and local-ancestry mode: the null design
+  X0 (condition terms and `covariates`) is removed once, by working on the contrasts orthogonal to the intercept and
+  X0, so the per-SNP fits have no covariate columns. **Results change slightly**: the variance components are REML
+  with respect to X0 instead of maximum likelihood, which underestimates them when there are many covariates. The
+  kernel share h and sigma2 (and so SEs of `beta_geno`, which had no residual-df scaling) go up; p-values move where h
+  does, and are the same for ordinary regression. Log-likelihoods are on fewer contrasts: only their differences
+  compare with earlier versions. The residual df of the F reference are unchanged. A tested term in the span of X0 is
+  an absent term (p_geno 1, effect NA; in local-ancestry mode it leaves the df).
+- `project_covariates = FALSE` reproduces 661ccda exactly (identical() outputs).
+- New exported `kernel_eigen(K, X0, curve_cols)`: the projected eigenbasis, for pipelines that call
+  `suez_fit_gene` / `la_gene` themselves (with a zero-column `UX0`). `la_gene` has new last arguments `eig` and `y`,
+  needed only for `curve_at` with a projected basis: `mu_curve_*` then come from the GLS effects of the condition
+  terms recovered from that basis. The default kernel keeps its sparse basis (only the few directions that hold X0
+  are rotated).
+- Null simulation (401 samples, 92 covariates, 4 ancestries, GRM, 3000 tests): lambda of `p_geno` 1.02 (was 1.07),
+  `p_interact` 0.99 (was 1.03).
+- Time per SNP (Apple silicon, 1 core, setup included): 401 samples, 92 covariates, GRM: 4.39 -> 0.60 ms with local
+  ancestry, 0.72 -> 0.045 ms without; 1000 samples, default kernel: 0.030 ms with no covariates (unchanged),
+  0.26 -> 0.046 ms with 60; 1000 samples, GRM, 10 covariates: 0.19 -> 0.15 ms.
+- tests/projection_checks.R: every model, effect, SE and curve against an independent REML reference.
+
 ## suez_fit_gene: G x C effects without refits (documentation and test)
 
 - The interaction model's G x C effects and SEs were already returned by `suez_fit_gene` when its last argument (`cov`)

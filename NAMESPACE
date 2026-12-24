@@ -2,6 +2,7 @@
 
 S3method(get_cis_geno,TabixFile)
 S3method(get_cis_geno,matrix)
+export(kernel_eigen)
 export(learn_covariance)
 export(map_interaction_qtl)
 export(read_tractor)
