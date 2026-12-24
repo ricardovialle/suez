@@ -148,10 +148,19 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
   bad_input = function(...) stop(..., call. = FALSE)
   if (!permutation_approach %in% c("none", "permute", "boot")) bad_input("Invalid permutation_approach: ", permutation_approach)
   if (ncol(input) != nrow(anno)) bad_input("input has ", ncol(input), " samples (columns) but anno has ", nrow(anno), " rows.")
-  if (anyNA(input)) bad_input("input must not contain NA.")
+  if (anyNA(input[rownames(input) %in% geneloc$geneid, , drop = FALSE])) bad_input("input must not contain NA (in the genes of geneloc).")
   if (anyNA(anno$condition) || anyNA(anno$individual)) bad_input("anno$individual and anno$condition must not contain NA.")
-  anno$individual = as.character(anno$individual)   # a factor or integer would index genotype columns by position
-  if (is.factor(anno$condition)) anno$condition = droplevels(anno$condition)
+  anno$individual = id_chr(anno$individual)   # a factor or integer would index genotype columns by position
+  if (is.factor(anno$condition) && !all(levels(anno$condition) %in% anno$condition)) anno$condition = droplevels(anno$condition)   # it also drops contrasts()
+  if (is.matrix(anno$condition) && is.numeric(anno$condition)) {
+    o = well_scaled(unclass(anno$condition)); anno$condition = o$C
+    if (!is.null(o$A) && !is.null(curve_at)) {
+      curve_at = as.matrix(curve_at)
+      if (!is.numeric(curve_at) || ncol(curve_at) != ncol(o$C)) bad_input("curve_at must be numeric, with one column per condition term (", ncol(o$C), ").")
+      lab = rownames(curve_at); curve_at = cbind(1, curve_at) %*% o$A; rownames(curve_at) = lab
+      attr(curve_at, "zero") = o$A[1, ]
+    }
+  }
 
   if (normalization_approach=="qq") {
     input=quantile_normalize(input)
@@ -178,11 +187,11 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
   if (is.matrix(ref_geno)) {
     miss = setdiff(anno$individual, colnames(ref_geno))
     if (length(miss)) bad_input(length(miss), " individual(s) of anno are not column names of genotype, e.g. ", miss[1])
-    if (anyNA(snploc$pos)) bad_input("snploc$pos must not contain NA.")
     # cis lookup: snploc rows per chromosome sorted by position, and snploc -> genotype rows, built once
     # (scanning all of snploc for every gene costs ~20 ms per gene per million SNPs)
-    geno_row = match(as.character(snploc$snpid), rownames(ref_geno))
-    by_chr = lapply(split(seq_len(nrow(snploc)), as.character(snploc$chr)), function(i) i[order(snploc$pos[i])])
+    geno_row = match(id_chr(snploc$snpid), rownames(ref_geno))
+    mapped = which(!is.na(snploc$pos))   # a SNP without a position is in no cis window
+    by_chr = lapply(split(mapped, as.character(snploc$chr[mapped])), function(i) i[order(snploc$pos[i])])
     cis_rows = function(chrom, left, right) {   # genotype rows of SNPs with left < pos < right, in snploc order
       i = by_chr[[as.character(chrom)]]
       if (is.null(i)) return(integer(0))
@@ -430,12 +439,40 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
     res = c(res, foreach(j=b, .errorhandling=errorhandling) %dopar% list(j, fit_one(genes[j], seeds[j], j)))
   }
   rc$rot = NULL
-  done = vapply(res, `[[`, 0L, 1)
   unsink()
+  dead = vapply(res, is.null, NA)   # genes of a worker that was killed
+  if (debug && any(dead)) stop(sum(dead), " gene(s) lost: a parallel worker was killed (out of memory?).", call. = FALSE)
+  res = res[!dead]; done = vapply(res, `[[`, 0L, 1)
   failed = genes[setdiff(seq_along(genes), done)]
   if (length(failed)) warning(length(failed), " gene(s) failed and are not in the results, e.g. ",
                               paste(utils::head(failed, 3), collapse = ", "), ". Use debug = TRUE to see the error.", call. = FALSE)
   bind_tables(lapply(res[order(done)], `[[`, 2))
+}
+
+# Ids as character: as.character(100000) is "1e+05"
+id_chr = function(x) {
+  s = as.character(x)
+  if (is.numeric(x)) { i = which(x == round(x)); s[i] = format(x[i], scientific = FALSE, trim = TRUE, digits = 15) }
+  s
+}
+
+# Condition columns that are nearly collinear (year and year^2) lose digits in the fits and in the rank decisions. Then
+# (R^2 of a centred column on the earlier ones > 0.99) each column is replaced by its scaled residual on the intercept
+# and the earlier columns, so the nested spans, and all tests, are the same. A: C_new = cbind(1, C) %*% A; NULL if C is
+# kept. Constant or exactly redundant columns stay as they are: the fits drop them.
+well_scaled = function(C) {
+  q = ncol(C); O = C; A = rbind(0, diag(q)); used = integer(0); near = FALSE
+  for (j in seq_len(q)) {
+    x = C[, j]; a = A[, j]; n0 = sqrt(sum((x - mean(x))^2))
+    if (!(n0 > 1e-10 * sqrt(sum(x^2)))) next
+    P = qr(cbind(1, O[, used])); T = cbind(c(1, numeric(q)), A[, used])
+    for (i in 1:2) { b = qr.coef(P, x); x = x - drop(cbind(1, O[, used]) %*% b); a = a - drop(T %*% b) }
+    r = sqrt(sum(x^2)) / n0
+    if (r < 1e-7) next
+    if (r < 0.1) near = TRUE
+    s = sqrt(mean(x^2)); O[, j] = x / s; A[, j] = a / s; used = c(used, j)
+  }
+  if (near) list(C = O, A = A) else list(C = C)
 }
 
 # Written under a temporary name first: a run that is killed leaves no partial file that a restart would reuse
@@ -459,6 +496,7 @@ add_curve = function(out, prefix, b, V, H) {
 # mu_curve_<label>: condition trajectory of the no-genotype model, relative to the condition whose row of
 # curve_at is 0 (the intercept is not estimated); b, V on the standardized X0 scale, repeated on S rows
 mu_curve = function(out, b, V, sdC, curve_at, S) {
+  if (!is.null(z <- attr(curve_at, "zero"))) curve_at = sweep(curve_at, 2, z)   # rescaled condition (well_scaled)
   add_curve(out, "mu_curve_", matrix(b / sdC, S, length(b), byrow = TRUE),
             matrix(as.vector(V / outer(sdC, sdC)), S, length(V), byrow = TRUE), curve_at)
 }

@@ -50,7 +50,7 @@
     <p class="dim prose">Step 2 on one core, the same workloads, suez 0.4 against a development version between 0.5 and 0.6. Bars show the speed-up on a log scale.</p>
     <div id="hist-chart"></div>
     <div class="table-wrap"><table id="hist-table"></table></div>
-    <p class="small prose">The 0.4 and current timings come from two benchmark sessions on the same Apple M5 (R's reference BLAS); the speed-up multiplies the 0.4 → 0.5 and round-11 → round-12 comparisons, each measured with interleaved runs. Sources: <code>bench/results/final_summary.tsv</code>, <code>bench/results/r12_final_summary.tsv</code>, <code>bench/EXPERIMENT_LOG.md</code>.</p>
+    <p class="small prose">The 0.4 and 0.6 dev timings come from two benchmark sessions on the same Apple M5 (R's reference BLAS); the speed-up multiplies the 0.4 → 0.5 and round-11 → round-12 comparisons, each measured with interleaved runs. Sources: <code>bench/results/final_summary.tsv</code>, <code>bench/results/r12_final_summary.tsv</code>, <code>bench/EXPERIMENT_LOG.md</code>.</p>
   </section>
 
   <section class="stack">
@@ -188,7 +188,7 @@ strip("cal-geno", "lambda_p_geno"); strip("cal-int", "lambda_p_interact");
     el("path", {d: `M${X(1)},${y}H${X(1) + w - 4}Q${X(1) + w},${y} ${X(1) + w},${y + 4}V${y + h - 4}Q${X(1) + w},${y + h} ${X(1) + w - 4},${y + h}H${X(1)}Z`, fill: "var(--suez)"}, svg);
     el("text", {x: X(s) + 6, y: y + h / 2 + 4, class: "lab"}, svg).textContent = s.toFixed(1) + "×";
     const hit = el("rect", {x: 0, y: y - 4, width: W, height: rowH, fill: "transparent"}, svg);
-    hover(hit, `<div class="t">${r.dataset}</div>suez 0.4: ${secs(r.v04)}<br>now: ${secs(r.now)}<br>peak RAM ${Math.round(r.rss04)} → ${Math.round(r.rss_now)} MB`);
+    hover(hit, `<div class="t">${r.dataset}</div>suez 0.4: ${secs(r.v04)}<br>0.6 dev: ${secs(r.now)}<br>peak RAM ${Math.round(r.rss04)} → ${Math.round(r.rss_now)} MB`);
   });
   const all = P.history;
   let h = `<thead><tr><th>Workload</th><th>Step</th><th>suez 0.4</th><th>0.5</th><th>0.6 dev</th><th>Speed-up</th><th>Peak RAM 0.4</th><th>0.6 dev</th></tr></thead><tbody>`;

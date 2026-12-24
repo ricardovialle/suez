@@ -2,7 +2,7 @@
 # signature of bench/proto/p0_baseline.cpp) and the installed baseline .Call on inputs built to hit the
 # numerically fragile parts of src/lmm.cpp, and reports compare() per case.
 #   Rscript bench/proto/review/edge_cases.R [candidate.cpp]     (default: bench/proto/p0_baseline.cpp)
-# PASS = CONTEXT.md tolerances (|dl| <= 1e-6, beta/se rel <= 1e-6, same df and NA pattern).
+# PASS = within tolerances (|dl| <= 1e-6, beta/se rel <= 1e-6, same df and NA pattern).
 # Cases tagged "report" have no well-defined answer (rank-deficient designs, near-perfect fits): a
 # difference there is not a bug by itself, but must be listed in the candidate's report.
 source("bench/proto/harness.R")

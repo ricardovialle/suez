@@ -195,7 +195,7 @@
       <div class="fig"><div class="head"><h4>Speed-up with forked workers</h4><div class="legend" id="l-scale"></div></div><div id="f-scale"></div><p class="read" id="t-scale">Step 2, measured on the <a href="performance.html#cores">benchmark workloads</a>; the dashed line is perfect scaling. The dense-GRM workload at 2,000 samples (XL_grm) scales least; for large kernels, threads reach similar speed with far less memory.</p></div>
       <ul class="prose">
         <li><b>Workers</b> (doMC forks) are fastest; <b>threads</b> (not in local-ancestry mode) share one process's memory: with a GRM at 2,000 samples, 1 process × 8 threads ran at about 75% of the speed of 8 workers with a quarter of their RAM.</li>
-        <li><b>Reproducible</b>: each gene draws its seed from your session, so with <code>set.seed()</code> before each call results are identical for any number of workers or threads.</li>
+        <li><b>Reproducible</b>: each gene draws its seed from your session, so with <code>set.seed()</code> before each call results are identical for any number of workers or threads. Step 1 uses no random numbers.</li>
         <li><b>Checkpoints</b> are reused as they are: delete the directory after changing data or arguments.</li>
         <li><b>Memory</b>: step 1 and an explicit kernel are N × N. The default same-individual kernel is built analytically and stays light at thousands of samples.</li>
       </ul>

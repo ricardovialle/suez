@@ -17,21 +17,29 @@ Read this before comparing results with 0.5.
 - **Terms that cannot be estimated are left out and not counted.** With few carriers of an allele or an ancestry, the
   genotype x condition columns of a SNP can be collinear together although no single one is. The rank of the whole design
   now decides. `df_interact` (and `df_geno`, `df_het` with local ancestry) count the estimable terms only, a test without
-  any is NA, and so are the effects and curves that are not unique. Before, the df could be too large (conservative
+  any is NA (except `p_geno` outside local-ancestry mode, which is 1 with an NA effect when the genotype is a combination
+  of the condition and covariates), and so are the effects and curves that are not unique. Before, the df could be too large (conservative
   p-values), and in local-ancestry mode a lost interaction likelihood could give p_interact = 0 at SNPs without effect.
+- **`learn_covariance` always gives the same result** for the same input. It starts from the principal components, as was
+  intended, instead of a random point, so `set.seed()` is not needed and R's random numbers are not used up. In four
+  simulated datasets the likelihood was the same or slightly higher than from random starts, and the covariance differed
+  by less than 0.001.
 - **Missing genotypes get the SNP's mean count** over its calls, instead of an SVD reconstruction per gene.
 - Bootstrap draws for a given seed differ from 0.5 (same distribution).
 
 #### Fixed
 
 - `anno$individual` as a factor or integer picked genotype and kinship columns by position, which silently paired samples
-  with the wrong individuals. Ids are now always matched by name. **Results of earlier versions with such ids should be
+  with the wrong individuals. Ids are now always matched by name, also numeric ones such as 100000. **Results of earlier versions with such ids should be
   recomputed**, unless the column order happened to agree with the codes.
-- Inputs that gave wrong or empty results without a message now stop with one. These are NA in `input` (ranked as the
-  highest value by the default normalization), NA in `anno`, an `anno` with a different number of samples, individuals
-  without a genotype column, a genotype that is not a matrix or `TabixFile`, NA in `snploc$pos`, duplicated gene ids and
-  an unknown `permutation_approach`.
-- Genes that fail are reported in a warning at the end of the run.
+- Inputs that gave wrong or empty results without a message now stop with one. These are NA in `input` for a gene to test (ranked as
+  the highest value by the default normalization), NA in `anno`, an `anno` with a different number of samples, individuals
+  without a genotype column, a genotype that is not a matrix or `TabixFile`, duplicated gene ids and an unknown
+  `permutation_approach`. A SNP without a position is skipped (it removed the genes of its chromosome).
+- Condition columns that are nearly collinear, such as year and year^2, are rescaled internally. The fits lost digits and
+  `df_interact` could be wrong. A constant condition column no longer counts in `df_interact`.
+- Genes that fail are reported in a warning at the end of the run, also those of a parallel worker that was killed, which
+  used to end the run without results.
 - Checkpoint files are complete or absent, also after a crash. Resuming works with gene or SNP ids that look like numbers.
 - A SNP without any call removed its whole gene when `maf_threshold` > 0.
 - Unused levels of a factor condition changed `df_interact` or gave NA per-ancestry results.
@@ -45,12 +53,12 @@ Read this before comparing results with 0.5.
 
 #### New
 
-- Smooth condition effects: `anno$condition` can be a numeric basis matrix such as `splines::ns(age, df = 3)`.
+- `anno$condition` can be a numeric basis matrix such as `splines::ns(age, df = 3)`, for smooth condition effects.
   `p_interact` then tests all genotype x basis terms jointly.
 - `curve_at` returns the fitted genotype-effect and expression curves at chosen condition values, with SEs, also per
   ancestry.
-- Local ancestry with several condition terms: `p_interact_<anc>` is the joint F test of that ancestry's terms.
-- `kernel_eigen()`: the projected eigenbasis, for pipelines that call the per-gene fits themselves.
+- With local ancestry and several condition terms, `p_interact_<anc>` is the joint F test of that ancestry's terms.
+- `kernel_eigen()` returns the projected eigenbasis, for pipelines that call the per-gene fits themselves.
 - Options `suez.threads`, `suez.rotate_mem`, `suez.rotate_once` and `suez.eigen_solver` (see the README).
 
 #### Faster, with less memory
@@ -60,7 +68,8 @@ Read this before comparing results with 0.5.
 - The default kernel needs no eigen-decomposition (5x faster at 2,000 samples, 25x at 4,000).
 - With a GRM, genotypes are transformed once for all genes that share them, and the eigen-decomposition uses LAPACK when R
   links an optimised BLAS (4-6x faster with OpenBLAS at 2,000-5,000 samples).
-- Peak memory is 3-78% lower on the benchmark workloads.
+- `learn_covariance` is up to 3.7x faster from its new start (86 to 23 s with 1,000 samples).
+- Peak memory is up to 78% lower on the benchmark workloads (unchanged on one of them).
 
 #### For pipelines that call internals
 
@@ -70,6 +79,8 @@ Read this before comparing results with 0.5.
 
 #### Package, tests and documentation
 
+- `DESCRIPTION` names David A. Knowles as creator of the concept and author of the original suez, and Ricardo A. Vialle
+  as author and maintainer of this fork.
 - Removed unused code (`quantile_normalize_cols`, the matrix method of the internal `get_cis_geno`, `easy_impute`,
   `src/Modules.cpp`, `inst/include`) and the unused import of rstantools. R >= 3.6.0 is required.
 - `tests/projection_checks.R` and `tests/input_checks.R` are new. The other test files cover the changes above.

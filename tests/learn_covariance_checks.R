@@ -33,7 +33,7 @@ for (case in c("factor", "continuous")) {
 }
 # one factor; factor or integer ids index the kinship matrix by name; clear errors
 d = simulate(factor(rep(c("ctl", "stim"), 40)), ind); an = data.frame(individual = ind, condition = rep(c("ctl", "stim"), 40))
-lc = function(...) { set.seed(1); learn_covariance(d$y, ...)$cov_suez }
+lc = function(...) learn_covariance(d$y, ...)$cov_suez
 check("P = 1 works", identical(dim(lc(an, P = 1)), c(80L, 80L)))
 ids = unique(ind); kin = diag(40); kin[1, 2] = kin[2, 1] = 0.5; dimnames(kin) = list(ids, ids); o = 40:1
 an2 = an; an2$individual = factor(ind, levels = rev(ids))
@@ -43,5 +43,7 @@ check("a single character condition is accepted", all(is.finite(lc(an1, P = 1)))
 err = function(expr) tryCatch({ expr; "" }, error = conditionMessage)
 check("clear errors: P too large, NA in the condition", grepl("P must be", err(lc(an, P = 500))) &&
       grepl("NA", err(lc(transform(an, condition = replace(condition, 1, NA))))))
+r1 = { set.seed(1); u = .Random.seed; lc(an, P = 3) }
+check("same result whatever the seed, R's random numbers untouched", identical(u, .Random.seed) && { set.seed(2); identical(r1, lc(an, P = 3)) })
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")

@@ -23,3 +23,13 @@ Useful links:
 }
 
 }
+\author{
+\strong{Maintainer}: Ricardo A. Vialle \email{ricardovialle@gmail.com} (author and maintainer of this fork and its changes from the original)
+
+Authors:
+\itemize{
+  \item Ricardo A. Vialle \email{ricardovialle@gmail.com} (author and maintainer of this fork and its changes from the original)
+  \item David A. Knowles (creator of the concept and author of the original suez)
+}
+
+}

@@ -45,5 +45,6 @@ condition effects are removed exactly, without treating the regression residuals
 variance along X) as N-dimensional data. A same-condition kernel lies in the span of X, so it has no
 variance left to model and is not a component.
 
-The optimizer starts from random latent factors: call \code{set.seed()} first for a reproducible fit.
+The optimizer starts from the principal components of the contrasts, so the same input always gives the same fit;
+no \code{set.seed()} is needed.
 }

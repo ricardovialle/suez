@@ -37,7 +37,7 @@ read_tractor = function(prefix, ancestry_names = NULL) {
   meta = first[, 1:5]; names(meta) = c("chr", "pos", "id", "ref", "alt")
   id = meta$id
   bad = is.na(id) | id == "." | duplicated(id) | duplicated(id, fromLast = TRUE)
-  id[bad] = paste(meta$chr, meta$pos, meta$ref, meta$alt, sep = ":")[bad]
+  id[bad] = paste(meta$chr, id_chr(meta$pos), meta$ref, meta$alt, sep = ":")[bad]
   as_mat = function(d) { m = as.matrix(d[, -(1:5)]); rownames(m) = id; m }
   read_all = function(files) lapply(files, function(f) {
     d = if (f == fd[1]) first else rd(f)

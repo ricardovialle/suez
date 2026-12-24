@@ -2,8 +2,11 @@ Package: suez
 Type: Package
 Title: Molecular response QTL mapping
 Version: 0.6.0
-Author: David A. Knowles
-Maintainer: David A. Knowles <knowles84@gmail.com>
+Authors@R: c(
+    person("David A.", "Knowles", role = "aut",
+           comment = "creator of the concept and author of the original suez"),
+    person("Ricardo A.", "Vialle", email = "ricardovialle@gmail.com", role = c("aut", "cre"),
+           comment = "author and maintainer of this fork and its changes from the original"))
 Description: Maps expression QTLs and genotype x condition (response) eQTLs with linear mixed models that
     account for repeated samples, relatedness and hidden confounders, extending the PANAMA approach to
     repeat measurements and multiple conditions (with optional local-ancestry models for admixed samples).

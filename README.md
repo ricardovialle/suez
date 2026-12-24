@@ -65,8 +65,8 @@ A head-to-head benchmark on the same simulated data (tensorQTL on CPU and GPU, 2
 tests, calibration and power against the simulated truth) is in the
 [suez vs tensorQTL report](https://ricardovialle.github.io/suez/doc/suez_vs_tensorqtl.html) (source and scripts:
 [bench/tensorqtl](bench/tensorqtl)). In short: with the default kernel suez on 8 cores ranged from about as fast to
-2.4x faster than the fastest tensorQTL run on repeated-measures data (1.5x slower with one sample per individual); with a dense GRM it was about equal at 400 samples and 2.4-5.5x slower at
-1,000-2,000 samples; and tensorQTL run on all
+2.4x faster than the fastest tensorQTL run; with a dense GRM it was about equal at 400 samples and 2.4-5.5x slower at
+1,000-2,000 samples, and 1.5x slower for eQTL-only mapping of 200 individuals with one sample each; and tensorQTL run on all
 samples of a repeated-measures design was miscalibrated (eQTL test λ up to 1.46), while suez stayed at λ 0.98-1.06. The benchmark was run with a development version between 0.5 and 0.6.
 
 **Advantages of suez**
@@ -159,9 +159,9 @@ head(res[order(res$p_interact), c("gene", "cis_snp", "p_geno", "p_interact", "be
 
 ```
       gene cis_snp      p_geno   p_interact  beta_geno   se_geno
-1    gene1    snp1 0.008994995 6.843571e-06 0.34408877 0.1272332
-121 gene13  snp121 0.084905129 2.299258e-03 0.20456565 0.1168939
-103 gene11  snp103 0.659833837 1.056279e-02 0.04828124 0.1087665
+1    gene1    snp1 0.009002835 6.842514e-06 0.34404047 0.1272305
+121 gene13  snp121 0.084734535 2.317562e-03 0.20464411 0.1168735
+103 gene11  snp103 0.659397957 1.058115e-02 0.04833453 0.1087376
 ```
 
 The planted response eQTL, `gene1` / `snp1`, has the smallest interaction p-value.
@@ -386,7 +386,7 @@ library(doMC); registerDoMC(8)                      # macOS / Linux (forked proc
 
 Without a registered backend, genes run one at a time (with a `foreach` warning). Each gene draws its own
 random seed from your R session, so with `set.seed()` before each call the results are the same for any number of cores
-and either backend. For genome-wide runs on a cluster, you can also split genes across jobs (e.g. by
+and either backend. `learn_covariance()` uses no random numbers and always gives the same result. For genome-wide runs on a cluster, you can also split genes across jobs (e.g. by
 chromosome) by subsetting `geneloc`.
 
 Each gene can also use several threads (not in local-ancestry mode), `options(suez.threads = n)` (or the environment variable
@@ -403,7 +403,7 @@ memory, e.g. `options(suez.rotate_mem = 5e8)`. suez decides by itself when the s
 Rough timings of suez 0.6.0 on an Apple M5 (one core, bootstrap on, R's reference BLAS/LAPACK). Step 2 runs about 40,000
 tests per second with 400 samples and the default kernel, 5,200 with 4,000 samples, 12,500 with a GRM, 10 covariates and
 850 samples, and 1,900 with a dense GRM at 2,000 samples. The time does not grow with the number of covariates. Step 1
-depends on the number of samples (about 4 s at 400, 90 s at 1,000), not on the number of genes. With 8 forked workers
+depends on the number of samples (about 3 s at 400, 25 s at 1,000), not on the number of genes. With 8 forked workers
 expect about 4x on Apple silicon (its efficiency cores are slower). For an explicit `sample_kernel`, the eigen-decomposition
 uses LAPACK through R when R links an optimised BLAS/LAPACK (OpenBLAS, MKL, Accelerate/vecLib, BLIS,
 FlexiBLAS, ATLAS) and Eigen's solver otherwise; `options(suez.eigen_solver = "eigen")` or `"lapack"` forces
@@ -417,6 +417,12 @@ a likelihood with two peaks and every local-ancestry model), the fits with proje
 REML reference, and the local-ancestry estimates with Tractor's linear model. They also check the recovery of known
 variances in step 1, terms that cannot be estimated, wrong inputs, checkpoint files, and equal results on any number of
 cores and threads.
+
+## Authors
+
+- David A. Knowles created the concept and wrote the original tool, [davidaknowles/suez](https://github.com/davidaknowles/suez).
+- Ricardo A. Vialle is the author and maintainer of this fork and of its changes from the original
+  ([CHANGELOG.md](CHANGELOG.md)).
 
 ## Citation
 

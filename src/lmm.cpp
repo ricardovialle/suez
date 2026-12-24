@@ -73,7 +73,7 @@ static const int LR_MIN = 64, LR_GAIN = 4, LR_KMAX = 80;
 // recomputed from direct residuals (near-perfect fits).
 static const double CANCEL_GRID = 1e-10;
 // Profile (Newton values, final values): g = coef . moments has relative error ~ eps sum|terms| / g; below 1e-3
-// (error >~ 2e-13) it switches to direct residuals always does.
+// (error >~ 2e-13) it switches to direct residuals.
 static const double CANCEL_PROF = 1e-3;
 // Schur pivot (relative to the column's own weighted norm) below which the per-SNP system is solved by a
 // pivoted LDLT on the full matrix (collinear SNP / interaction / covariates: PinvLDLT's pseudo-solve).
@@ -906,7 +906,7 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
   // although no single one is. Those in the span of the earlier columns are left out and not counted in df; the
   // interaction model's effects (gx) are then not unique (NA). C is centred: the same span given G, better scaled.
   // Screened by a Cholesky, exact Gram-Schmidt only for a small pivot.
-  Basis X0b(n, q ? p0 : 0); if (q) for (int e = 0; e < p0; ++e) X0b.add(UX0_.col(e));
+  Basis X0b(n, p0); for (int e = 0; e < p0; ++e) X0b.add(UX0_.col(e));
   std::vector<bool> joint(S);
   auto drop_collinear = [&](std::vector<MatrixXd>& R, int c0, int w) {
     const auto Q0 = X0b.Q.leftCols(X0b.r);
@@ -915,6 +915,8 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
       E[j] = R[j];
       if (j) { const double mu = C.col(j - 1).mean(); for (int s = 0; s < w; ++s) if (iok[j - 1][c0 + s]) E[j].col(s) -= (mu * gsd[c0 + s] / isd[j - 1][c0 + s]) * R[0].col(s); }
       nrm.col(j) = E[j].colwise().squaredNorm().transpose();
+      // only rounding noise left: C_j is constant among the carriers, G x C_j is in the span of G
+      if (j) for (int s = 0; s < w; ++s) if (nrm(s, j) <= 1e-16 * R[j].col(s).squaredNorm()) { E[j].col(s).setZero(); nrm(s, j) = 0; }
     }
     std::vector<MatrixXd> D = E;   // residuals on X0, for the screen
     if (X0b.r) for (MatrixXd& M : D) M -= Q0 * (Q0.transpose() * M).eval();
@@ -927,7 +929,8 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
         else L(a, b) = L(b, b) > 0 ? v / L(b, b) : 0;
       }
       if (fine) continue;
-      Basis B(n, X0b.r + 1 + q); B.Q.leftCols(X0b.r) = Q0; B.r = X0b.r; B.add(E[0].col(s));
+      Basis B(n, X0b.r + 1 + q); B.Q.leftCols(X0b.r) = Q0; B.r = X0b.r;
+      if (!B.add(E[0].col(s)) && !gin[t]) { R[0].col(s).setZero(); gin[t] = true; }
       for (int j = 1; j <= q; ++j) if (iok[j - 1][t] && !B.add(E[j].col(s))) { R[j].col(s).setZero(); iok[j - 1][t] = false; --df[t]; joint[t] = true; }
     }
   };
@@ -943,7 +946,7 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
       R.push_back(pre ? take(1 + j, c0, w) : rotate_all(U, Ic, nt));
       for (int s = 0; s < w; ++s) if (iok[j][c0 + s] && spanned(R[1 + j], s, G.rows())) { R[1 + j].col(s).setZero(); iok[j][c0 + s] = false; --df[c0 + s]; }
     }
-    if (q) drop_collinear(R, c0, w);
+    if (q || p0) drop_collinear(R, c0, w);
     return R;
   };
   LazyRotated lr;

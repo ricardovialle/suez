@@ -52,7 +52,6 @@ qq = t(apply(logcpm, 1, function(x) qnorm((rank(x) - 0.5) / length(x))))   # nor
 Z = scale(t(dosage)); Z[is.na(Z)] = 0          # GRM; in a real study: genome-wide, LD-pruned SNPs
 grm = tcrossprod(Z) / ncol(Z)
 
-set.seed(1)
 step1 = learn_covariance(qq, anno, kinship_matrix = grm, P = 10)
 step1$optimized_fit$return_code                # 0: the optimizer converged
 round(step1$optimized_fit$par$s, 3)            # noise, same-individual and kinship variances
@@ -180,7 +179,6 @@ stopifnot(nrow(res_cov) > 0)
 ## @ex step1_toy
 qq_t = t(apply(expr, 1, function(x) qnorm((rank(x) - 0.5) / length(x))))
 Zt = scale(t(geno)); grm_t = tcrossprod(Zt) / ncol(Zt)
-set.seed(1)
 cov_tp = learn_covariance(qq_t, anno_tp, kinship_matrix = grm_t, P = 5)
 res_tp_k = map_interaction_qtl(expr, geno, geneloc_t, snploc_t, anno_tp, sample_kernel = cov_tp$cov_suez,
                                covariates = covs)
@@ -207,7 +205,6 @@ Za = scale(t(la$dosage$AFR + la$dosage$EUR)); grm_a = tcrossprod(Za) / ncol(Za)
 global = colMeans(la$hapcount$AFR) / 2         # AFR fraction per individual
 anno_a = data.frame(individual = samples_a$individual, condition = samples_a$condition)
 qq_a = t(apply(logcpm_a, 1, function(x) qnorm((rank(x) - 0.5) / length(x))))
-set.seed(1)
 step1_a = learn_covariance(qq_a, anno_a, kinship_matrix = grm_a, P = 5)
 
 geneloc_a = data.frame(geneid = genes_a$gene_id, chr = genes_a$chr, left = genes_a$start, right = genes_a$end)

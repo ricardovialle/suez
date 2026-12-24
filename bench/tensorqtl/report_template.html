@@ -99,7 +99,7 @@ genotypes and the same ±100 kb cis windows.</p>
     6.5-74.5 s at N = 200-600. tensorQTL is also faster for eQTL-only mapping with one sample per individual (1.5x than
     8 suez cores).</li>
   <li><b>The GPU pays off for permutations and large N, not for nominal scans of small windows.</b> For nominal
-    mapping the GPU was no faster than one CPU thread at N = 200-400 (per-gene transfers dominate) and 1.6-2.7x
+    mapping the GPU was at most 1.1x faster than one CPU thread at N = 200-400 (per-gene transfers dominate) and 1.6-2.7x
     faster at N = 1,000-4,000. For <code>map_cis</code> it was 1.5-8.2x faster. On the CPU, 8 threads were slower than
     1 thread up to N = 600 and only 1.06-1.15x faster at N ≥ 1,000.</li>
   <li><b>tensorQTL on all samples of a repeated-measures design is miscalibrated.</b> Treating the two samples

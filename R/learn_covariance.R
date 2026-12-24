@@ -15,7 +15,8 @@
 #' variance along X) as N-dimensional data. A same-condition kernel lies in the span of X, so it has no
 #' variance left to model and is not a component.
 #'
-#' The optimizer starts from random latent factors: call `set.seed()` first for a reproducible fit.
+#' The optimizer starts from the principal components of the contrasts, so the same input always gives the same fit;
+#' no `set.seed()` is needed.
 #'
 #' @return list: `cov_suez` (samples x samples), the latent-factor, same-individual and kinship parts
 #' of the covariance (no isotropic noise: pass it as `sample_kernel` to [map_interaction_qtl]), and
@@ -30,8 +31,8 @@ learn_covariance = function(input, anno, kinship_matrix=NULL, P=20, same_ind_ini
 
   if (ncol(input) != nrow(anno)) stop("input has ", ncol(input), " samples (columns) but anno has ", nrow(anno), " rows.", call. = FALSE)
   if (anyNA(input) || anyNA(anno$condition) || anyNA(anno$individual)) stop("input and anno must not contain NA.", call. = FALSE)
-  ind = as.character(anno$individual)
-  condition = if (is.numeric(anno$condition)) anno$condition else droplevels(as.factor(anno$condition))
+  ind = id_chr(anno$individual)
+  condition = if (is.matrix(anno$condition) && is.numeric(anno$condition)) well_scaled(unclass(anno$condition))$C else if (is.numeric(anno$condition)) anno$condition else droplevels(as.factor(anno$condition))
   X = if (is.factor(condition) && nlevels(condition) == 1) matrix(1, nrow(anno), 1) else model.matrix( ~ condition)
   q = qr(X)
   # orthonormal basis of the contrasts orthogonal to the condition design
@@ -43,7 +44,7 @@ learn_covariance = function(input, anno, kinship_matrix=NULL, P=20, same_ind_ini
   if (P < 1 || P > ncol(svd_ge$v))
     stop("P must be between 1 and ", ncol(svd_ge$v), " (the genes, or the samples less the condition effects).", call. = FALSE)
 
-  x_adjustable=foreach(p=1:P) %do% { svd_ge$v[,p] }
+  x_adjustable=t(svd_ge$v[,1:P,drop=FALSE])   # factors x contrasts, as Stan reads them (a list is ignored: random start)
   sinit=svd_ge$d^2 / nrow(input)
 
   same_ind=outer(ind, ind, "==") * 1
@@ -65,15 +66,12 @@ learn_covariance = function(input, anno, kinship_matrix=NULL, P=20, same_ind_ini
            G=nrow(resi),
            P=length(variance_components),
            x=variance_components,
-           P_adjustable=length(x_adjustable))
+           P_adjustable=P)
 
   init=list( s_adjustable=array(sinit[1:P], P), s=variance_component_weights, x_adjustable=x_adjustable )
 
-  optimized_fit=rstan::optimizing(stanmodels$suez_step_1,
-                           data=dat,
-                           init=init,
-                           as_vector=F,
-                           ...)
+  args = utils::modifyList(list(seed = 1), list(...))   # every start value is given: the seed changes nothing
+  optimized_fit=do.call(rstan::optimizing, c(list(stanmodels$suez_step_1, data=dat, init=init, as_vector=F), args))
   if (optimized_fit$return_code != 0)
     warning("rstan::optimizing did not report convergence (return code ", optimized_fit$return_code,
             "); consider more iterations (iter = ...).", call. = FALSE)

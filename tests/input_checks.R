@@ -6,7 +6,8 @@
 #   5. genotype x condition columns that are only jointly collinear (rare genotype, spline): df, p and curves against lm,
 #      with and without projected covariates and threads
 #   6. direct calls of the C++ fits with wrong sizes stop
-#   7. read_tractor: ancestry numbers from the file names
+#   7. read_tractor: ancestry numbers from the file names, SNP ids of round positions
+#   8. a worker that is killed loses its own genes only
 suppressPackageStartupMessages({ library(suez); library(doMC) })
 registerDoMC(1)
 fails = 0
@@ -35,10 +36,17 @@ bad = c(
   "120 samples" = err(run(anno = an[-1, ])),
   "input must not contain NA" = err(run(input = replace(Y, 3, NA))),
   "must not contain NA" = err(run(anno = transform(an, condition = replace(rnorm(N), 4, NA)))),
-  "snploc\\$pos" = err(run(snploc = transform(sl, pos = replace(pos, 2, NA)))),
   "permutation_approach" = err(run(permutation_approach = "bootstrap")),
   "duplicates" = err(run(geneloc = rbind(gl, gl))))
 check("wrong inputs stop with a message", all(mapply(grepl, names(bad), bad)), paste(names(bad)[!mapply(grepl, names(bad), bad)], collapse = "; "))
+
+big = replace(ids, 1, "100000"); bi = rep(big, each = 2)   # as.character(100000) is "1e+05"
+check("numeric ids are matched in full", identical(r, run(genotype = `colnames<-`(G, big), anno = transform(an, individual = as.numeric(bi)))))
+check("SNPs without a position and NA in other genes are skipped", nrow(run(snploc = transform(sl, pos = replace(pos, 2, NA)))) == 2 * (ns - 1) &&
+      identical(r, run(input = rbind(Y, other = NA))))
+fc = function(k) { a = an; a$condition = factor(a$condition); contrasts(a$condition) = k; run(anno = a, curve_at = if (k == "contr.sum") c(1, -1) else c(0, 1)) }
+u = fc("contr.sum"); v = fc("contr.treatment"); cu = grep("^beta_curve", names(u))
+check("contrasts of a factor are kept", isTRUE(all.equal(unname(as.list(u[cu])), unname(as.list(v[cu])), tolerance = 1e-5)))
 
 d = tempfile(); g2 = gl; g2$geneid = c("1e5", "10:20:30"); Y2 = Y; rownames(Y2) = g2$geneid
 G2 = G; rownames(G2) = 1:ns; s2 = transform(sl, snpid = 1:ns)
@@ -76,6 +84,26 @@ check("jointly collinear G x condition columns: df, p, curves = lm", any(ref[, 1
       sprintf("(df %s)", paste(ref[, 1], collapse = " ")))
 check("the same on 2 threads", identical(p5, t5))
 
+# condition written in other ways: year and year^2 = centred; a constant column = without it; I()
+f5 = function(cond, at = NULL, ...) { a = an5; a$condition = cond
+  map_interaction_qtl(y5, G5, data.frame(geneid = "g", chr = "1", left = 5, right = 6), data.frame(snpid = rownames(G5), chr = "1", pos = 1:12), a,
+                      normalization_approach = "none", permutation_approach = "none", cisdist = 100, curve_at = at, ...) }
+yr = sample(2018:2021, n5, TRUE); z = yr - 2019.5; h = 2018:2021
+w1 = f5(cbind(yr, yr^2), cbind(h, h^2)); w2 = f5(cbind(z, z^2), cbind(h - 2019.5, (h - 2019.5)^2)); bc = !grepl("mu_curve", names(w1))
+dmu = as.matrix(w1[grep("^mu_curve", names(w1))]) - as.matrix(w2[grep("^mu_curve", names(w2))])   # another zero point: a shift
+check("year and year^2 = centred", isTRUE(all.equal(unname(w1[bc]), unname(w2[bc]), tolerance = 1e-5)) && max(abs(dmu - dmu[, 1])) < 1e-6)
+hc = matrix(rbinom(12 * n5, 2, 0.4), 12, dimnames = dimnames(G5)); d1 = pmin(G5, hc)
+la5 = function(cond) { a = an5; a$condition = cond; map_interaction_qtl(y5, NULL, data.frame(geneid = "g", chr = "1", left = 5, right = 6),
+  data.frame(snpid = rownames(G5), chr = "1", pos = 1:12), a, normalization_approach = "none", permutation_approach = "none", cisdist = 100,
+  local_ancestry = list(dosage = list(A = d1, B = G5 - d1), hapcount = list(A = hc, B = 2 - hc))) }
+l1 = la5(cbind(yr, yr^2)); l2 = la5(cbind(z, z^2)); l1$l_interact_shared[is.na(l1$p_interact_het)] = l2$l_interact_shared[is.na(l2$p_interact_het)]
+check("the same with local ancestry", isTRUE(all.equal(l1, l2, tolerance = 1e-5)))   # (l_interact_shared has no test there: depends on the origin)
+check("a constant condition column is ignored; I()", isTRUE(all.equal(f5(cbind(0.3, age)), f5(age), tolerance = 1e-6)) && identical(f5(I(B)), f5(B)))
+dose = rep(c(0, 0.1, 0.2), length.out = n5); G6 = G5; G5[1, ] = 0; G5[1, sample(which(dose == 0.1), 5)] = 1
+x6 = f5(dose); check("carriers of one dose: no interaction test", x6$df_interact[1] == 0 && is.na(x6$p_interact[1])); G5 = G6
+s6 = lapply(c(TRUE, FALSE), function(p) f5(age, covariates = cbind(5 * G5[7, ] + 3), project_covariates = p)[7, ])
+check("SNP in the span of the covariates: no effect", all(sapply(s6, function(x) is.na(x$beta_geno) && is.na(x$se_geno))))
+
 e = suez:::zz_contrast_basis(ind); D = matrix(rnorm(N * 3), N); Uy = drop(as.matrix(suez:::crossprod_U(e$U, cbind(Y[1, ]))))
 fg = function(Uy, G, C = matrix(0, N, 0), X = matrix(0, 0, 0)) err(.Call(suez:::suez_fit_gene, e$U, e$values, Uy, X, G, C, TRUE, FALSE))
 check("C++ fits: valid sizes run, wrong sizes stop", fg(Uy, D) == "" && grepl("rotated by U", fg(Y[1, ], D)) && grepl("one row per sample", fg(Uy, D[-1, ])) &&
@@ -86,6 +114,18 @@ for (k in 0:1) for (ty in c("dosage", "hapcount")) file.copy(file.path(src, spri
 check("read_tractor: names from the file numbers", identical(names(read_tractor(file.path(d7, "x"))$dosage), c("anc1", "anc2")))
 file.copy(file.path(d7, "x.anc1.dosage.txt.gz"), file.path(d7, "x.anc1.dosage.txt")); file.copy(file.path(d7, "x.anc1.hapcount.txt.gz"), file.path(d7, "x.anc1.hapcount.txt"))
 check("read_tractor: .txt and .txt.gz of one ancestry stop", grepl("once", err(read_tractor(file.path(d7, "x")))))
+
+unlink(file.path(d7, c("x.anc1.dosage.txt", "x.anc1.hapcount.txt")))
+for (g in list.files(d7, full.names = TRUE)) { x = strsplit(readLines(g), "\t"); x[[2]][2:3] = c("100000", "."); con = gzfile(g, "w"); writeLines(sapply(x, paste, collapse = "\t"), con); close(con) }
+check("read_tractor: round positions in ids", grepl(":100000:", read_tractor(file.path(d7, "x"))$snploc$snpid[1]))
+
+if (.Platform$OS.type == "unix") {
+  registerDoMC(2); main = Sys.getpid(); lp = suez:::lrt_p; w = NULL
+  utils::assignInNamespace("lrt_p", function(...) { if (Sys.getpid() != main && get("gene", parent.frame()) == "g2") tools::pskill(Sys.getpid(), 9); lp(...) }, "suez")
+  x = withCallingHandlers(run(), warning = function(e) { w <<- c(w, conditionMessage(e)); invokeRestart("muffleWarning") })
+  utils::assignInNamespace("lrt_p", lp, "suez"); registerDoMC(1)
+  check("a killed worker loses its own genes only", identical(unique(x$gene), "g1") && any(grepl("1 gene\\(s\\) failed", w)))
+}
 
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")
