@@ -70,34 +70,6 @@ std_cols = function(M) {   # centre and scale; a constant column becomes 0 (= te
   M[, ok] = sweep(M[, ok, drop = FALSE], 2, s[ok], "/"); M[, !ok] = 0; M
 }
 
-# S x q logical: x C_j (x = a term, samples x S) is in the span of 1, C, x and x C_1..C_(j-1) (1 - R^2 < tol), e.g.
-# for an ancestry carried by one or two individuals, where x C_j is x rescaled. Such columns are left out of the
-# design: the C++ fit would otherwise rely on its pivot tolerance (1e-14), which rounding in the moments can exceed,
-# and then the likelihood is lost; leaving them out also gives the LRT the df of the estimable terms.
-# Gram-Schmidt on the Gram matrix of Z = [F, x F], F = [1, C], for all SNPs at once.
-redundant_xc = function(x, C, tol = 1e-8) {
-  F = cbind(1, C); f = ncol(F); m = 2 * f; S = ncol(x)
-  pr = which(upper.tri(diag(f), diag = TRUE), arr.ind = TRUE); P = F[, pr[, 1], drop = FALSE] * F[, pr[, 2], drop = FALSE]
-  A1 = crossprod(P, x); A2 = crossprod(P, x^2)                     # sums of F_a F_b x, F_a F_b x^2
-  ix = function(a, b) which(pr[, 1] == min(a, b) & pr[, 2] == max(a, b))
-  g = function(a, b) {                                             # Z_a'Z_b, one value per SNP
-    xa = a > f; xb = b > f; a = a - f * xa; b = b - f * xb; i = ix(a, b)
-    if (!xa && !xb) rep(sum(P[, i]), S) else if (xa && xb) A2[i, ] else A1[i, ]
-  }
-  L = matrix(list(), m, m); drop = matrix(FALSE, S, m)
-  for (c in seq_len(m)) {
-    gcc = g(c, c); r = gcc
-    for (k in seq_len(c - 1)) r = r - L[[c, k]]^2
-    drop[, c] = !(r > tol * gcc)
-    d = ifelse(drop[, c], 0, sqrt(pmax(r, 0))); L[[c, c]] = d
-    for (j in seq_len(m - c) + c) {
-      v = g(j, c); for (k in seq_len(c - 1)) v = v - L[[j, k]] * L[[c, k]]
-      L[[j, c]] = ifelse(drop[, c], 0, v / ifelse(d > 0, d, 1))
-    }
-  }
-  drop[, f + 1 + seq_len(f - 1), drop = FALSE]
-}
-
 # One gene in local-ancestry mode. D, H: lists (one per ancestry) of cis SNPs x individuals matrices.
 # Models (terms added to the condition/covariate design X0, per SNP):
 #   M0  LA                        M1c LA + G + LA x C
@@ -123,16 +95,19 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
   Ls = lapply(H[-k], function(m) t(m[, ind, drop = FALSE]))
   Gsum = t(Reduce(`+`, D)[, ind, drop = FALSE])
 
-  cols = list(); idx = function(x) { n0 = length(cols); cols <<- c(cols, x); n0 + seq_along(x) - 1L }
-  iLA = idx(lapply(Ls, std_cols)); iG = idx(lapply(Gs, std_cols)); iGs = idx(list(std_cols(Gsum)))
   iLAc = iGc = iGsc = integer(0)
-  rd = function(x) if (q) redundant_xc(x, C) else matrix(FALSE, ncol(x), 0)
-  dLA = lapply(Ls, rd); dG = lapply(Gs, rd); dGs = rd(Gsum)          # S x q: x C_j left out (redundant_xc)
-  xc = function(x, d, j) { m = x * C[, j]; m[, d[, j]] = 0; std_cols(m) }
+  cols = list(); idx = function(x) { n0 = length(cols); cols <<- c(cols, x); n0 + seq_along(x) - 1L }
+  # columns that are not estimable are left out per SNP (rank of the whole design, src/lmm.cpp suez_la_rank): the C++
+  # fit would otherwise rely on its pivot tolerance, which rounding can exceed (likelihood lost, or an effect reported
+  # for a term without one), and the LRT df would count them
+  storage.mode(Gsum) = "double"; dbl = function(L) lapply(L, function(m) { storage.mode(m) = "double"; m })
+  Ls = dbl(Ls); Gs = dbl(Gs); rk = .Call(suez_la_rank, C, Ls, Gs, Gsum); nd = 0L
+  out0 = function(M, d) { M[, d] = 0; M }
+  keep_cols = function(L, j) lapply(L, function(x) { nd <<- nd + 1L; std_cols(out0(if (j) x * C[, j] else x, rk$drop[, nd])) })
+  iLA = idx(keep_cols(Ls, 0)); iG = idx(keep_cols(Gs, 0)); iGs = idx(list(std_cols(out0(Gsum, rk$dropS[, 1]))))
+  for (j in seq_len(q)) iLAc = c(iLAc, idx(keep_cols(Ls, j)))   # rk$drop's order: LA, G, LA x C, G x C
   for (j in seq_len(q)) {
-    iLAc = c(iLAc, idx(lapply(seq_len(k - 1), function(a) xc(Ls[[a]], dLA[[a]], j))))
-    iGc = c(iGc, idx(lapply(seq_len(k), function(a) xc(Gs[[a]], dG[[a]], j))))
-    iGsc = c(iGsc, idx(list(xc(Gsum, dGs, j))))
+    iGc = c(iGc, idx(keep_cols(Gs, j))); iGsc = c(iGsc, idx(list(std_cols(out0(Gsum * C[, j], rk$dropS[, 1 + j])))))
   }
   models = list(M0 = iLA, M1 = c(iLA, iG), M1s = c(iLA, iGs), M1c = c(iLA, iG, iLAc),
                 M2 = c(iLA, iG, iLAc, iGc), M2s = c(iLA, iG, iLAc, iGsc))
@@ -165,6 +140,7 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
   df1 = rdf("M1"); df2 = rdf("M2")
   for (a in seq_len(k)) {
     sdr = apply(Gs[[a]], 2, sd)
+    sdr[rk$ne1[, a]] = NA                                       # no unique effect
     b = fit$beta[[2]][, k - 1 + a] / sdr; s = fit$se[[2]][, k - 1 + a] / sdr * sqrt(nc / df1)
     hc = rowSums(H[[a]][, ui, drop = FALSE])
     out[[paste0("af_", anc[a])]] = ifelse(hc > 0, rowSums(D[[a]][, ui, drop = FALSE]) / hc, NA_real_)
@@ -172,7 +148,7 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
     out[[paste0("beta_", anc[a])]] = b; out[[paste0("se_", anc[a])]] = s; out[[paste0("p_", anc[a])]] = wald(b, s, df1)
     if (q == 1) {
       pos = (k - 1) + k + (k - 1) + a                           # G_a x C within M2
-      sdc = apply(Gs[[a]] * C[, 1], 2, sd)
+      sdc = apply(Gs[[a]] * C[, 1], 2, sd); sdc[rk$ne2[, k + a]] = NA
       bi = fit$beta[[5]][, pos] / sdc; si = fit$se[[5]][, pos] / sdc * sqrt(nc / df2)
       out[[paste0("beta_interact_", anc[a])]] = bi; out[[paste0("se_interact_", anc[a])]] = si
       out[[paste0("p_interact_", anc[a])]] = wald(bi, si, df2)
@@ -185,7 +161,7 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
       pos = c((k - 1) + a, (k - 1) + k + q * (k - 1) + (seq_len(q) - 1) * k + a)   # within M2's terms
       sc = cbind(apply(Gs[[a]], 2, sd), matrix(sapply(seq_len(q), function(j) apply(Gs[[a]] * C[, j], 2, sd)), S))   # S x (1+q)
       sc[sc <= 1e-10] = NA                                       # absent term (std_cols)
-      sc[, -1][dG[[a]]] = NA                                      # left out as redundant (redundant_xc)
+      sc[rk$ne2[, a + k * (0:q), drop = FALSE]] = NA             # no unique effect in M2
       b = fit$beta[[5]][, pos, drop = FALSE] / sc
       ii = as.vector(outer(cx + pos, (cx + pos - 1) * d, `+`))      # column-major entries of the (1+q) block
       V = V2[, ii, drop = FALSE] / sc[, rep(1:(q + 1), q + 1), drop = FALSE] / sc[, rep(1:(q + 1), each = q + 1), drop = FALSE] *

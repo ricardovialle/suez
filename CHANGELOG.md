@@ -1,5 +1,20 @@
 # Changelog
 
+## Fix: local-ancestry terms that are not estimable (rare ancestries)
+
+- Which terms of a SNP's models are estimable is now decided from the rank of its whole design (1, C, LA_a, G_a,
+  LA_a x C, G_a x C; `suez_la_rank`, src/lmm.cpp), at 1 - R^2 < 1e-8 by orthogonalisation, not one term x condition column
+  at a time. With few carriers of an ancestry its columns are jointly collinear; whether the fit noticed depended on
+  rounding, so `p_interact_<anc>` was NA or a value by chance, and the df of `p_interact` were too large (conservative
+  p-values: null lambda 0.25-0.48 at such pairs, now 0.99). Present since local-ancestry mode was added.
+- An ancestry whose genotype x condition terms are not all estimable has NA `beta_interact_*`, `se_interact_*`,
+  `p_interact_*` and `beta_curve_*`; `df_interact`, `p_interact` and `p_interact_het` count the estimable terms only. The
+  same gap existed, more rarely, with a linear condition and in the main model (e.g. every carrier homozygous for the
+  ancestry and heterozygous for the allele): `beta_*`, `se_*`, `p_*` are then NA and `df_geno`, `df_het` smaller.
+- The covariates are not part of the check: same df and NAs with `project_covariates` TRUE or FALSE. Pairs with a
+  full-rank design are unchanged. Cost (4 ancestries, 900 samples): 0.01-0.04 ms per SNP,
+  up to ~0.5 ms at SNPs that need the exact step with ns(3).
+
 ## Condition and covariates projected out by default (ML -> REML with respect to them)
 
 - `map_interaction_qtl(project_covariates = TRUE)`, the new default in standard and local-ancestry mode: the null design

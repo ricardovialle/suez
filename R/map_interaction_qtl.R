@@ -132,7 +132,8 @@ get_cis_geno.matrix = function(genotype, chrom, left, right, snploc, genome_buil
 #' with more than two levels, or a basis) `p_interact_*` is the joint Wald F test of that ancestry's q
 #' interaction terms (df q and the residual df). An ancestry's terms are dropped for a
 #' SNP with fewer than 5 copies of either allele on that ancestry's haplotypes (its columns are NA,
-#' and the df shrink).
+#' and the df shrink). Terms that the SNP's other terms determine (few carriers of an ancestry) are also NA and not
+#' counted in the df.
 #' The bootstrap simulates under M1c: `l_boot_interact_null`, `l_boot_interact`.
 #' Differences between ancestries at a SNP that only tags the causal variant can reflect LD that
 #' differs between ancestries rather than different effects.

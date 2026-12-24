@@ -352,7 +352,8 @@ ancestry-a haplotypes, six nested models are fitted (each also includes the cond
 - **One condition**: with a single value of `anno$condition` (e.g. `condition = 1`), suez maps eQTLs
   only (no interaction terms), as a Tractor GWAS with a random effect.
 - **Rare ancestries**: an ancestry's terms are dropped for a SNP with fewer than 5 copies of either allele
-  on that ancestry's haplotypes (its columns are `NA` and the degrees of freedom shrink). Ancestry-specific tests need many
+  on that ancestry's haplotypes (its columns are `NA` and the degrees of freedom shrink). The same
+  holds for terms that cannot be estimated because very few individuals carry the ancestry. Ancestry-specific tests need many
   haplotypes of that ancestry: in simulations with 300 individuals (33% of haplotypes from the minor
   ancestry), a response effect of 0.6 SD per allele present only in the minor ancestry was found 45% of
   the time at p < 1e-4, against 6% by the standard (pooled genotype) suez test.

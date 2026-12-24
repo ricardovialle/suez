@@ -28,6 +28,7 @@
 #include <cstring>
 #include <atomic>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -1194,6 +1195,105 @@ extern "C" SEXP suez_fit_models(SEXP U, SEXP lambda, SEXP Uy, SEXP UX0, SEXP col
                     Rcpp::List(cols), Rcpp::List(models), Rcpp::as<int>(boot_null), Rcpp::as<int>(boot_alt), cm, cx);
   return fit_models(Rcpp::as<Eigen::Map<MatrixXd>>(U), Rcpp::as<VectorXd>(lambda), Rcpp::as<VectorXd>(Uy), Rcpp::as<MatrixXd>(UX0),
                     Rcpp::List(cols), Rcpp::List(models), Rcpp::as<int>(boot_null), Rcpp::as<int>(boot_alt), cm, cx);
+  END_RCPP
+}
+
+// ---------------------------------------------------------------- estimable terms of the local-ancestry models
+// Orthonormal basis grown column by column (Gram-Schmidt, twice). add(): false, and the basis unchanged, if the column
+// is zero or its residual is below RANK_TOL of its norm (1 - R^2 < 1e-8): in the span of the columns before it. An
+// exactly redundant column leaves ~1e-15, so the decision does not hang on rounding (BLAS, thread count).
+static const double RANK_TOL = 1e-4;
+struct Basis {
+  MatrixXd Q; int r = 0;
+  Basis(int n, int m) : Q(n, m) {}
+  bool add(VectorXd v) {
+    const double n0 = v.norm(); if (!(n0 > 0)) return false;
+    for (int i = 0; i < 2; ++i) v -= Q.leftCols(r) * (Q.leftCols(r).transpose() * v).eval();
+    const double n1 = v.norm(); if (!(n1 > RANK_TOL * n0) || r == Q.cols()) return false;
+    Q.col(r++) = v / n1; return true;
+  }
+};
+// Which terms of one SNP's models are estimable, from the whole design M2 = [1, C | LA | G | LA x C | G x C] (LA_1..k-1,
+// G_1..k; x C_1, then x C_2, ...), not term by term: with few carriers of an ancestry its LA, G, LA x C and G x C columns
+// are jointly collinear. The covariates are not looked at, so the answer is the same with or without projecting them.
+//   drop  [S x terms]      column in the span of the earlier ones. The order nests every model (M0, M1, M1c, M2), so
+//                          leaving these out keeps each model's span and makes its column count its rank
+//   dropS [S x (1 + q)]    G_sum given M0, then G_sum x C_j given M1c (and the earlier ones)
+//   ne1   [S x k]          G_a has no unique effect in M1 (it is in the span of all the other columns)
+//   ne2   [S x k (1 + q)]  the same in M2, for G_1..k, then G_1..k x C_1, ...
+// Every SNP is screened by a Cholesky of its Gram matrix; only a pivot below SCREEN of its column sends it to Basis.
+extern "C" SEXP suez_la_rank(SEXP C_, SEXP Ls_, SEXP Gs_, SEXP Gsum_) {
+  BEGIN_RCPP
+  static const double SCREEN = 1e-3;
+  const Rcpp::List Ls(Ls_), Gs(Gs_); const int K = Ls.size(), k = Gs.size(), T = K + k + 2;
+  const MatrixXd C = Rcpp::as<MatrixXd>(C_); const int N = C.rows(), q = C.cols(), f = 1 + q;
+  std::vector<Eigen::Map<MatrixXd>> X;   // terms 1..: LA, G, G_sum (term 0 = ones)
+  for (int a = 0; a < K; ++a) X.push_back(Rcpp::as<Eigen::Map<MatrixXd>>(Ls[a]));
+  for (int a = 0; a < k; ++a) X.push_back(Rcpp::as<Eigen::Map<MatrixXd>>(Gs[a]));
+  X.push_back(Rcpp::as<Eigen::Map<MatrixXd>>(Gsum_));
+  const int S = X[0].cols();
+  MatrixXd F = MatrixXd::Ones(N, f); VectorXd shift(q);   // C centred and scaled: the same span given x, better scaled
+  for (int j = 0; j < q; ++j) {
+    const double mu = C.col(j).mean(); F.col(1 + j) = C.col(j).array() - mu;
+    const double sd = std::sqrt(F.col(1 + j).squaredNorm() / N); if (sd > 0) F.col(1 + j) /= sd;
+    shift[j] = sd > 0 ? mu / sd : 0;
+  }
+  struct Col { int t, c; };   // x_t F_c
+  std::vector<Col> all; for (int c = 0; c < f; ++c) all.push_back({0, c});
+  for (int c = 0; c < f; ++c) { for (int a = 0; a < K; ++a) all.push_back({1 + a, c}); for (int a = 0; a < k; ++a) all.push_back({1 + K + a, c}); }
+  std::stable_sort(all.begin() + f, all.end(), [&](const Col& a, const Col& b) {   // LA | G | LA x C | G x C
+    auto g = [&](const Col& z) { return 2 * (z.c > 0) + (z.t > K); }; return g(a) < g(b); });
+  const int m = all.size(), m0 = f + K, m1 = m0 + k, m1c = m1 + q * K;
+  std::vector<Col> chS(all.begin(), all.begin() + m0), chC(all.begin(), all.begin() + m1c);
+  chS.push_back({T - 1, 0}); for (int j = 1; j < f; ++j) chC.push_back({T - 1, j});
+  MatrixXd PF(N, f * (f + 1) / 2), W(N, T * (T + 1) / 2);
+  for (int a = 0; a < f; ++a) for (int b = a; b < f; ++b) PF.col(pidx(a, b, f)) = F.col(a).cwiseProduct(F.col(b));
+  Rcpp::LogicalMatrix drop(S, m - f), dropS(S, f), ne1(S, k), ne2(S, k * f);
+  MatrixXd x(N, T), H, L(m, m); x.col(0).setOnes(); int flagged = 0;
+  auto screen = [&](const std::vector<Col>& ch) {   // true: every nonzero column clearly adds to the ones before
+    const int M = ch.size();
+    for (int i = 0; i < M; ++i) {
+      for (int j = 0; j <= i; ++j) {
+        double v = H(pidx(ch[i].c, ch[j].c, f), pidx(ch[i].t, ch[j].t, T)); const double g = v;
+        for (int l = 0; l < j; ++l) v -= L(i, l) * L(j, l);
+        if (i == j) { if (g > 0 && !(v > SCREEN * g)) return false; L(i, i) = g > 0 ? std::sqrt(v) : 0; }
+        else L(i, j) = L(j, j) > 0 ? v / L(j, j) : 0;
+      }
+    }
+    return true;
+  };
+  for (int s = 0; s < S; ++s) {
+    for (int t = 1; t < T; ++t) x.col(t) = X[t - 1].col(s);
+    for (int a = 0; a < T; ++a) for (int b = a; b < T; ++b) W.col(pidx(a, b, T)) = x.col(a).cwiseProduct(x.col(b));
+    H.noalias() = PF.transpose() * W;
+    auto zero = [&](const Col& z) { return !(H(pidx(z.c, z.c, f), pidx(z.t, z.t, T)) > 0); };
+    for (int i = f; i < m; ++i) drop(s, i - f) = zero(all[i]);
+    for (int j = 0; j < f; ++j) dropS(s, j) = zero({T - 1, j});
+    if (screen(all) && screen(chS) && screen(chC)) continue;
+    ++flagged;
+    auto col = [&](const Col& z) { return VectorXd(x.col(z.t).cwiseProduct(F.col(z.c))); };
+    Basis B(N, m); int r0 = 0, r1 = 0, r1c = 0; bool d1 = false, d2 = false;
+    for (int i = 0; i < m; ++i) {
+      if (i == m0) r0 = B.r; if (i == m1) r1 = B.r; if (i == m1c) r1c = B.r;
+      const bool in = !B.add(col(all[i]));
+      if (i >= f) drop(s, i - f) = in;
+      if (in && !zero(all[i])) { d2 = true; if (i < m1) d1 = true; }
+    }
+    if (q == 0) r1 = r1c = B.r;
+    { Basis b(N, r0 + 1); b.Q.leftCols(r0) = B.Q.leftCols(r0); b.r = r0; dropS(s, 0) = !b.add(col({T - 1, 0})); }
+    if (q) {   // G_sum x C as fitted (C not centred): G_sum itself is not in M1c when an ancestry's G is left out
+      Basis b(N, r1c + q); b.Q.leftCols(r1c) = B.Q.leftCols(r1c); b.r = r1c;
+      for (int j = 1; j < f; ++j) dropS(s, j) = !b.add(col({T - 1, j}) + shift[j - 1] * x.col(T - 1));
+    }
+    // a column is not estimable if it is in the span of all the others; in the coordinates of B (r x r at most)
+    auto unest = [&](int M, int r, int i0, int i1, const std::function<void(int, bool)>& set) {
+      MatrixXd A(r, M); for (int c = 0; c < M; ++c) { const VectorXd z = col(all[c]); const double n0 = z.norm(); A.col(c) = B.Q.leftCols(r).transpose() * z / (n0 > 0 ? n0 : 1); }
+      for (int g = i0; g < i1; ++g) { Basis b(r, r); for (int c = 0; c < M; ++c) if (c != g) b.add(A.col(c)); set(g - i0, !b.add(A.col(g))); }
+    };
+    if (d1) unest(m1, r1, m0, m1, [&](int g, bool v) { ne1(s, g) = v; });
+    if (d2) { unest(m, B.r, m0, m1, [&](int g, bool v) { ne2(s, g) = v; }); unest(m, B.r, m1c, m, [&](int g, bool v) { ne2(s, k + g) = v; }); }
+  }
+  return Rcpp::List::create(Rcpp::Named("drop") = drop, Rcpp::Named("dropS") = dropS, Rcpp::Named("ne1") = ne1, Rcpp::Named("ne2") = ne2, Rcpp::Named("flagged") = flagged);
   END_RCPP
 }
 

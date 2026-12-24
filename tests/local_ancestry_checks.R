@@ -6,6 +6,8 @@
 #   4. spline condition, an ancestry on one haplotype and an allele on 3 carriers: redundant term x basis columns left
 #      out (exact likelihoods, rank-aware df, NA curve)
 #   5. null calibration of p_interact with local ancestry and ns(age, 3)
+#   6. an ancestry on 5-14 carriers: terms left out, df and NAs equal the rank of the whole design (QR), for no, a linear
+#      and a spline condition, the same with and without projected covariates, with exact likelihoods
 suppressPackageStartupMessages({ library(suez); library(doMC) })
 registerDoMC(1)
 # These checks are of the maximum-likelihood fits with every covariate in the model (project_covariates = FALSE); the
@@ -180,12 +182,6 @@ unlink(td, recursive = TRUE)
 #    rounding, and joint p_interact = 0 for SNPs without effect). Redundant x C columns are left out per SNP: the
 #    likelihoods equal the exact ML, the LRT df counts only estimable G x C terms, and curves are NA where they are not.
 set.seed(31)
-xs = cbind(one = c(1, rep(0, 99)), two = c(1, 2, rep(0, 98)), four = c(1, 1, 2, 1, rep(0, 96)), rnd = rbinom(100, 2, .3), const = 2)
-Cx = splines::ns(runif(100), df = 3); rx = suez:::redundant_xc(xs, Cx)
-brute = t(apply(xs, 2, function(x) sapply(1:3, function(j) {   # 1 - R^2 of x C_j on 1, C, x, x C_1..C_(j-1) by QR
-  v = x * Cx[, j]; sum(qr.resid(qr(cbind(1, Cx, x, x * Cx[, seq_len(j - 1)])), v)^2) < 1e-8 * sum(v^2) })))
-check("redundant_xc: x C_j in the span of 1, C, x and the earlier x C (= QR residual)", all(rx == brute) &&
-      all(rx[c(1, 5), ]) && identical(rx[2, ], c(FALSE, TRUE, TRUE)) && !any(rx[4, ]))
 ni = 300; k = 3; ns = 30
 anc = cbind(sample(c(1, 3), ni, TRUE, c(.3, .7)), sample(c(1, 3), ni, TRUE, c(.3, .7))); anc[1, 1] = 2   # one anc1 haplotype
 la4 = list(dosage = list(), hapcount = list())
@@ -226,16 +222,67 @@ check("G x basis on 3 carriers: df 2 + 3 (not 3 + 3), anc0 curve and joint test 
 #    LRTs use an F reference (lrt_p); with chi-square they were anti-conservative at small n (here lambda of p_interact
 #    ~1.4 on ~9 df). The band also catches the collinearity failure (p ~ 0).
 set.seed(32)
-ng = 300; Y5 = matrix(rnorm(ng * ni), ng, dimnames = list(paste0("g", 1:ng), ids4)); Y5 = Y5 + rep(B4[, 2], each = ng)
+ng = 1500; Y5 = matrix(rnorm(ng * ni), ng, dimnames = list(paste0("g", 1:ng), ids4)); Y5 = Y5 + rep(B4[, 2], each = ng)
 gl5 = data.frame(geneid = rownames(Y5), chr = "1", left = 1000 + sample(ns, ng, TRUE), right = 0); gl5$right = gl5$left
 r5 = map_interaction_qtl(Y5, NULL, gl5, sl4, anno4, normalization_approach = "none", cisdist = 0.5, local_ancestry = la4,
                          permutation_approach = "none")
 p5 = r5$p_interact[!is.na(r5$p_interact)]
 lam = function(p) median(qchisq(p, 1, lower.tail = FALSE)) / qchisq(0.5, 1)
 lam5 = lam(p5); lam5g = lam(r5$p_geno[!is.na(r5$p_geno)])
-check("null calibration (LA + ns(age, 3)): lambda ~ 1, no extreme p", length(p5) > 250 && lam5 > 0.8 && lam5 < 1.2 &&
+check("null calibration (LA + ns(age, 3)): lambda ~ 1, no extreme p", length(p5) > 1250 && lam5 > 0.8 && lam5 < 1.2 &&
         lam5g > 0.8 && lam5g < 1.2 && min(p5) > 1e-5,
       sprintf("(%d genes, lambda p_interact %.2f, p_geno %.2f, min p %.2g)", length(p5), lam5, lam5g, min(p5)))
+
+# 6. ancestry B on nc donors (some with the same age, or homozygous for B). Reference: LINPACK QR of each model's columns,
+#    1 - R^2 < 1e-8; an effect is estimable if its column adds to the rank of the others
+set.seed(33)
+ni = 260; ids6 = paste0("K", 1:ni); ind6 = c(ids6, ids6[1:140]); N6 = length(ind6); ns = 60; sn6 = paste0("w", 1:ns)
+sl6 = data.frame(snpid = sn6, chr = "1", pos = 1:ns); gl6 = data.frame(geneid = "g", chr = "1", left = 5, right = 6)
+rare = function(nc, hom, ns) {   # hom: number of carriers with two B haplotypes
+  a = lapply(1:2, function(h) matrix(sample(c(1, 3), ns * ni, TRUE), ns)); don = 100 + seq_len(nc)
+  a[[1]][, don] = 2; if (hom) a[[2]][, don[seq_len(hom)]] = 2
+  g = lapply(1:2, function(h) matrix(rbinom(ns * ni, 1, .5), ns))
+  L = function(f) { l = lapply(1:3, function(b) { m = f(b); dimnames(m) = list(sn6[1:ns], ids6); m }); names(l) = c("A", "B", "C"); l }
+  list(dosage = L(function(b) (a[[1]] == b) * g[[1]] + (a[[2]] == b) * g[[2]]), hapcount = L(function(b) (a[[1]] == b) + (a[[2]] == b)))
+}
+rk = function(M) { M = M[, colSums(M^2) > 0, drop = FALSE]; qr(sweep(M, 2, sqrt(colSums(M^2)), "/"), tol = 1e-4)$rank }
+ref6 = function(la, s, C) {      # ranks of the six models and the estimable effects of one SNP
+  h = sapply(la$hapcount, function(m) m[s, ids6]); d = sapply(la$dosage, function(m) m[s, ids6])
+  ok = colSums(d) >= 5 & colSums(h - d) >= 5; S = rowSums(d)[ind6]; h = h[ind6, 1:2]; d = d[ind6, ] %*% diag(ok + 0); q = ncol(C)
+  Z = scale(C); xC = function(M) do.call(cbind, lapply(seq_len(q), function(j) M * Z[, j])); X = cbind(rep(1, N6), Z)
+  M0 = cbind(X, h); M1 = cbind(M0, d); M1c = cbind(M1, xC(h)); M2 = cbind(M1c, xC(d)); Sc = if (q) S * C
+  un = function(M, j) sum(M[, j]^2) > 0 && rk(M) > rk(M[, -j]); g = 1 + q + 2 + 1:3
+  list(df = c(rk(M1) - rk(M0), rk(M1) - rk(cbind(M0, S)), rk(M2) - rk(M1c)), e1 = sapply(g, un, M = M1),
+       ei = if (q) sapply(1:3, function(a) all(sapply(ncol(M1c) + (seq_len(q) - 1) * 3 + a, un, M = M2))) else rep(FALSE, 3), M1c = M1c, M2 = M2)
+}
+age6 = c(runif(100, 60, 95), round(runif(20, 60, 95) / 5) * 5, runif(140, 60, 95)); age6 = c(age6, age6[1:140] + rep(c(0, 2), 70))
+cv6 = matrix(rnorm(N6 * 6), N6); y6 = matrix(rnorm(N6), 1, dimnames = list("g", paste0("t", 1:N6)))
+for (cn in c("none", "linear", "ns(3)")) {
+  bad = 0; nred = 0; npair = 0; wl = 0; nna = 0
+  for (nc in c(5, 6, 7, 8, 10, 14)) {
+    la6 = rare(nc, if (nc %% 2) nc else 1, ns); a = data.frame(individual = ind6)
+    B6 = splines::ns(age6, df = 3); a$condition = switch(cn, none = 1, linear = age6, B6); C = switch(cn, none = matrix(0, N6, 0), linear = cbind(age6), unclass(B6)[, 1:3])
+    f = function(pc) suez::map_interaction_qtl(y6, NULL, gl6, sl6, a, normalization_approach = "none", cisdist = 1e4, permutation_approach = "none",
+      local_ancestry = la6, covariates = cv6, project_covariates = pc, curve_at = if (cn == "ns(3)") predict(B6, c(70, 90)))
+    r = f(TRUE); r0 = f(FALSE)
+    if (!identical(is.na(r), is.na(r0)) || !identical(r[c("df_geno", "df_het", "df_interact")], r0[c("df_geno", "df_het", "df_interact")])) bad = bad + 1
+    pin = if (cn == "none") NULL else paste0("p_interact_", c("A", "B", "C"))
+    e6 = suez:::zz_contrast_basis(ind6); U6 = as.matrix(suez:::crossprod_U(e6$U, diag(N6))); uy = drop(U6 %*% y6[1, ]); k = 0
+    for (i in seq_len(nrow(r))) {
+      z = ref6(la6, r$cis_snp[i], C); npair = npair + 1; red = is.finite(r$af_B[i]) && sum(la6$dosage$B[r$cis_snp[i], ]) >= 5 && sum((la6$hapcount$B - la6$dosage$B)[r$cis_snp[i], ]) >= 5 &&
+        !(z$e1[2] && (cn == "none" || z$ei[2]))   # B passes the allele-count rule but is not estimable
+      nred = nred + red; nna = nna + (red && !z$e1[2])
+      ok = all(c(r$df_geno[i], r$df_het[i], if (cn != "none") r$df_interact[i]) == z$df[if (cn == "none") 1:2 else 1:3]) &&
+        identical(unname(!is.na(unlist(r[i, paste0("beta_", c("A", "B", "C"))]))), unname(z$e1)) &&
+        (cn == "none" || identical(unname(!is.na(unlist(r[i, pin]))), unname(z$ei)))
+      if (!ok) bad = bad + 1
+      if (red && cn != "none" && (k = k + 1) <= 3) wl = max(wl, abs((r0$l_interact - r0$l_interact_null)[i] -
+        (exact_qr(U6 %*% cbind(cv6, z$M2[, -1]), uy, e6$values) - exact_qr(U6 %*% cbind(cv6, z$M1c[, -1]), uy, e6$values))))
+    }
+  }
+  check(sprintf("ancestry on 5-14 carriers, condition %s: df and NAs = QR ranks, projected = unprojected", cn), bad == 0 && nred > 0 && wl < 1e-5,
+        sprintf("(%d pairs, %d with B not estimable, %d of them in M1 too, %d mismatches, max |dLR/2| %.1e)", npair, nred, nna, bad, wl))
+}
 
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")
