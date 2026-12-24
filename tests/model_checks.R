@@ -7,6 +7,7 @@
 #   3. a bimodal likelihood in h (two near-equal peaks)
 #   4. errors: non-PSD kernel, unidentifiable residual variance
 #   5. one sample per individual, default kernel: p_geno and p_interact equal lm's F tests (LRT with F reference)
+#   6. suez_fit_gene(cov = TRUE)$gx: G x C effects and SEs equal per-SNP refits with G x C as the tested column
 suppressPackageStartupMessages({ library(suez); library(doMC) })
 registerDoMC(1)
 fails = 0
@@ -310,6 +311,28 @@ ref5 = t(sapply(r5$cis_snp, function(s) { g = G5[s, ]
 w5 = max(abs(log(cbind(r5$p_geno, r5$p_interact) / ref5)))
 check("one sample per individual: p_geno, p_interact = lm F tests", nrow(r5) == ns5 && w5 < 1e-6,
       sprintf("(max |log ratio| %.2g)", w5))
+
+# 6. gx of suez_fit_gene (last argument TRUE): per SNP, columns 1..k1 = effects of G, G x C_1..C_q (k1 = 1 + q), then
+#    their k1 x k1 covariance. Each G x C_j effect and SE equals a refit with g and the other G x C columns in the null
+#    design and G x C_j as the tested column (eqtl_smk's former loop); `res` does not depend on the argument
+fg = function(UX0, G, C, cov = FALSE) .Call(suez:::suez_fit_gene, e1$vectors, e1$values, Uy6, UX0, G, C, FALSE, cov)
+set.seed(66)
+G6 = t(matrix(rbinom(300 * nd, 2, 0.3), 300, dimnames = list(NULL, inds))[, ind]) * 1.0
+C6 = cbind(5 + 3 * cond, rnorm(N)); Uy6 = drop(crossprod(e1$vectors, Y[2, ] + 0.2 * G6[, 1] * C6[, 1]))
+C6[G6[, 2] > 0, 1] = 0                                     # G x C_1 is zero at SNP 2: left out, NA
+for (q in 1:2) {
+  C = C6[, 1:q, drop = FALSE]; k1 = 1 + q; X6 = crossprod(e1$vectors, apply(C, 2, std))
+  f6 = fg(X6, G6, C, TRUE); b = f6$gx[, 2:k1, drop = FALSE]; se = sqrt(f6$gx[, k1 + 1 + (1:q) * (k1 + 1), drop = FALSE])
+  ref6 = lapply(1:q, function(j) t(sapply(setdiff(1:300, 2), function(s) {
+    X = crossprod(e1$vectors, apply(cbind(G6[, s], G6[, s] * C[, -j]), 2, std))
+    fg(cbind(X6, X), G6[, s, drop = FALSE] * C[, j], matrix(0, N, 0))$res[1, c(1, 4, 5)] })))
+  d6 = max(sapply(1:q, function(j) max(abs(b[-2, j] - ref6[[j]][, 2]) / ref6[[j]][, 3], abs(se[-2, j] / ref6[[j]][, 3] - 1),
+                                       abs(f6$res[-2, 2] - ref6[[j]][, 1]))))
+  check(sprintf("gx: G x C effects and SEs = per-SNP refits (%d C column%s)", q, if (q > 1) "s" else ""), d6 < 1e-6,
+        sprintf("(max diff in SE units %.2g)", d6))
+  check("gx: a left-out G x C column is NA; res is unchanged", is.na(b[2, 1]) && is.na(se[2, 1]) && !anyNA(b[-2, ]) &&
+        identical(f6$res, fg(X6, G6, C)$res))
+}
 
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")

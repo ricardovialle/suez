@@ -868,8 +868,9 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
 
   Rcpp::NumericMatrix out(S, 7);   // l_geno, l_interact, df, beta, se, l_boot_geno, l_boot_interact
   std::fill(out.begin(), out.end(), NA_REAL);
-  // want_cov: per SNP, the interaction model's per-allele effects of G, G x C_1..C_q and their covariance
-  // (column-major k1 x k1); NA for a term dropped at that SNP
+  // want_cov: per SNP (gx), the interaction model's per-allele effects of G, G x C_1..C_q (C as passed) and their
+  // covariance (column-major k1 x k1); NA for a term dropped at that SNP. Also used by eqtl_smk: with one C column,
+  // b_gi = gx[, 2] and its SE = sqrt(gx[, 6]).
   const int k1g = 1 + q; Rcpp::NumericMatrix gx(want_cov ? S : 0, k1g + k1g * k1g);
   std::fill(gx.begin(), gx.end(), NA_REAL); double* GX = gx.begin();
   Rcpp::RNGScope rng;

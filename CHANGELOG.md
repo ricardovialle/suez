@@ -1,5 +1,12 @@
 # Changelog
 
+## suez_fit_gene: G x C effects without refits (documentation and test)
+
+- The interaction model's G x C effects and SEs were already returned by `suez_fit_gene` when its last argument (`cov`)
+  is TRUE, as `gx`: columns 1..k1 (k1 = 1 + ncol(C)) are the per-allele effects of G and G x C_1..C_q, the next k1^2
+  their covariance (column-major), NA for a column left out at that SNP. With one C column, b_gi = `gx[, 2]` and its
+  SE = `sqrt(gx[, 6])`. No change to the fits. tests/model_checks.R compares them with per-SNP refits.
+
 ## Fix: likelihood-ratio p-values use an F reference (calibrated at small n)
 
 - `p_geno` and `p_interact`, and in local-ancestry mode `p_geno`, `p_het`, `p_interact` and `p_interact_het`, refer
