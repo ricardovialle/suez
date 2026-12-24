@@ -17,7 +17,7 @@
       <div class="card"><span class="eyebrow">Step 1 · learn_covariance()</span><h3>One sample covariance for all genes</h3>
         <p>Fits latent factors (hidden confounders), a same-individual term and optional kinship from all expressed genes. Run time depends on the number of samples, not genes.</p></div>
       <div class="card"><span class="eyebrow">Step 2 · map_interaction_qtl()</span><h3>Nested mixed models per SNP</h3>
-        <p>For each gene and cis-SNP: no-genotype, genotype, and genotype × condition models with exact maximum likelihood; likelihood-ratio tests <code>p_geno</code> and <code>p_interact</code>.</p></div>
+        <p>For each gene and cis-SNP: no-genotype, genotype, and genotype × condition models with exact maximum likelihood; likelihood-ratio tests <code>p_geno</code> and <code>p_interact</code>, with an F reference.</p></div>
       <div class="card"><span class="eyebrow">Optional</span><h3>Bootstrap, local ancestry, curves</h3>
         <p>A parametric bootstrap draw per SNP for calibration, ancestry-specific effects in admixed samples, and β(condition) curves for continuous conditions.</p></div>
     </div>
@@ -76,8 +76,8 @@ const fast = P.speed.filter(r => !/GRM/.test(r.desc)).map(r => Math.min(r.tensor
 const hist = P.history.filter(r => r.step === "step2").map(r => r.v04 / r.now);
 const stat = (lab, val, note) => `<div class="stat"><span class="lab">${lab}</span><span class="val">${val}</span><span class="note">${note}</span></div>`;
 document.getElementById("stats").innerHTML =
-  stat("Null λ, suez", `${Math.min(...cal).toFixed(2)}–${Math.max(...cal).toFixed(2)}`, `tensorQTL on all samples of the same repeated-measures data: up to ${tqAll.toFixed(2)}`) +
-  stat("Faster than the fastest tensorQTL run", `${Math.min(...fast).toFixed(1)}–${Math.max(...fast).toFixed(1)}×`, "suez on 8 CPU cores, default kernel, against tensorQTL on CPU or GPU") +
-  stat("Faster than suez 0.4", `${Math.round(Math.min(...hist))}–${Math.round(Math.max(...hist))}×`, "Step 2, one core, same workloads") +
+  stat("Null λ, suez", `${Math.min(...cal).toFixed(2)} to ${Math.max(...cal).toFixed(2)}`, `tensorQTL on all samples of the same repeated-measures data: up to ${tqAll.toFixed(2)}`) +
+  stat("Speed relative to the fastest tensorQTL run", `${Math.min(...fast).toFixed(1)} to ${Math.max(...fast).toFixed(1)}×`, "suez on 8 CPU cores, default kernel, against tensorQTL on CPU or GPU") +
+  stat("Faster than suez 0.4", `${Math.round(Math.min(...hist))} to ${Math.round(Math.max(...hist))}×`, "Step 2, one core, same workloads") +
   stat("Mid-life eQTL peak found", `<span class="from">${pct(A.shapes.midlife.power_linear)}</span><span class="arrow">→</span>${pct(A.shapes.midlife.power_spline)}`, "Spline condition against a linear age term");
 </script>

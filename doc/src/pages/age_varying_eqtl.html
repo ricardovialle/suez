@@ -4,13 +4,13 @@
   <header class="stack">
     <div class="eyebrow">Report · smooth conditions</div>
     <h1>Age-varying eQTLs in one mixed model</h1>
-    <p class="lede prose">Fit the gene's expression trajectory and the genetic effect as smooth functions of age, test whether the eQTL changes with age, and read back both curves with standard errors. Below: how to run it, and what it gains over the previous default, where age entered as a single straight line.</p>
+    <p class="lede prose">Fit the gene's expression trajectory and the genetic effect as smooth functions of age, test whether the eQTL changes with age, and read back both curves with standard errors. Below: how to run it, and what it gains over a model where age enters as a single straight line.</p>
     <div class="formula">Y<sub>i</sub> = <span class="hl">μ(age<sub>i</sub>)</span> + <span class="hl">β(age<sub>i</sub>)</span> × G<sub>i</sub> + Z<sub>i</sub><sup>T</sup>γ + u<sub>ind</sub> + ε<sub>i</sub></div>
     <div class="versus">
-      <div class="old"><span class="eyebrow">Previous default · numeric condition</span>
+      <div class="old"><span class="eyebrow">Linear · numeric condition</span>
         <span class="eq">μ(age) = a·age &nbsp; β(age) = β₀ + β₁·age</span>
         <p>One G×age term, 1 df. Detects effects that grow or shrink steadily with age.</p></div>
-      <div class="new"><span class="eyebrow">New · spline condition</span>
+      <div class="new"><span class="eyebrow">Spline · basis condition</span>
         <span class="eq">μ(age) = Σ a<sub>j</sub>B<sub>j</sub>(age) &nbsp; β(age) = β₀ + Σ β<sub>j</sub>B<sub>j</sub>(age)</span>
         <p>Natural-spline basis B (here 3 columns), joint G×basis test with 3 df. Detects onsets, plateaus and mid-life peaks.</p></div>
     </div>
@@ -25,7 +25,7 @@
     <p class="prose" style="color:var(--fg-2)">Both steps of suez take the same <code>anno</code> table. Put the spline basis in the <code>condition</code> column and pass <code>curve_at</code> to get the fitted curves back on a grid of ages.</p>
     <div class="code-grid">
       <figure>
-<pre><span class="c"># Previous default: age as one numeric column</span>
+<pre><span class="c"># Linear: age as one numeric column</span>
 anno = data.frame(individual = meta$donor,
                   condition  = scale(meta$age)[, 1])
 cov = learn_covariance(expr_qq, anno, P = 20)
@@ -36,7 +36,7 @@ res = map_interaction_qtl(expr, geno, geneloc, snploc, anno,
         <figcaption><b>Linear.</b> One interaction column. A mid-life peak that returns to baseline has almost no linear trend, so this test misses it.</figcaption>
       </figure>
       <figure>
-<pre><span class="c"># New: a natural-spline basis of age (3 columns)</span>
+<pre><span class="c"># Spline: a natural-spline basis of age (3 columns)</span>
 B = splines::<span class="k">ns</span>(meta$age, df = 3)
 anno = data.frame(individual = meta$donor)
 anno$condition = <span class="k">B</span>
@@ -81,7 +81,7 @@ res = map_interaction_qtl(expr, NULL, geneloc, la$snploc, anno,
     <p class="prose" style="color:var(--fg-2)">Four simulated eQTL shapes, <span id="nrep"></span> genes each. Lines are the median estimate across genes at each age; the band is one gene's 95% interval from the spline fit, so you can see the uncertainty of a single real hit.</p>
     <div class="legend" id="leg-curves">
       <span><i class="sw truth"></i>True β(age)</span>
-      <span><i class="sw linear"></i>Linear (previous default)</span>
+      <span><i class="sw linear"></i>Linear</span>
       <span><i class="sw spline"></i>Spline, 3 df</span>
       <span><i class="sw band"></i>One gene, spline 95% CI</span>
     </div>
@@ -153,7 +153,7 @@ res = map_interaction_qtl(expr, NULL, geneloc, la$snploc, anno,
         <li><b>Noisier curves at the edges</b> when the truth is a line: slightly higher curve error for linear and constant shapes.</li>
         <li><b>Sparse ages.</b> Splines need samples across the range. Choose df (2 to 4) and knots by the age distribution, not by fit.</li>
         <li><b>Run time</b> is about the same: <span id="secs"></span> for this simulation.</li>
-        <li><b>Neighbouring SNPs.</b> In genes with a strong age-varying eQTL, null SNPs nearby were inflated under both models (λ 0.95 to 1.37), because the unmodelled effect makes residual variance depend on age.</li>
+        <li><b>Neighbouring SNPs.</b> In genes with a strong age-varying eQTL, null SNPs nearby were inflated under both models (λ 0.93 to 1.36), because the unmodelled effect makes residual variance depend on age.</li>
       </ul>
     </div>
   </section>
@@ -187,7 +187,7 @@ const stat = (lab, a, b, note) => `<div class="stat"><span class="lab">${lab}</s
 document.getElementById("stats").innerHTML =
   stat("Mid-life peak detected, p &lt; 0.05", pct(S.midlife.power_linear), pct(S.midlife.power_spline), "Linear test is near its false-positive rate") +
   stat("Late onset detected, p &lt; 5×10⁻⁵", pct(S.late.power5_linear), pct(S.late.power5_spline), "About 3× more hits at a genome-wide threshold") +
-  stat("Linear effect detected, p &lt; 0.05", pct(S.linear.power_linear), pct(S.linear.power_spline), "No power lost on the shape the old model assumes") +
+  stat("Linear effect detected, p &lt; 0.05", pct(S.linear.power_linear), pct(S.linear.power_spline), "No power lost on the shape the linear model assumes") +
   stat("Null inflation λ", fmt(D.calib.lam_linear), fmt(D.calib.lam_spline), "Constant-effect genes, " + D.qq.m + " null SNPs");
 document.getElementById("nrep").textContent = D.reps;
 document.getElementById("qqm").textContent = D.qq.m.toLocaleString();

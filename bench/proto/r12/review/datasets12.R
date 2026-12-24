@@ -5,7 +5,7 @@
 #  R_real    real-data-like: heavy-tailed SNPs per window (0..~1500, clustered genes, overlapping windows, genes
 #            without cis SNPs), GRM, 1-3 samples per individual, 10 covariates, 1% missing genotypes, rare SNPs
 source("bench/sim.R")   # ar1_geno(), make_dataset(), DATASETS (main block not run when sourced)
-OUT = "bench/proto/r12/review/data"
+OUT = "bench/data"
 
 make_real = function(seed = 7, ni = 400, ng = 200, miss = 0.01, n_cov = 10, effect = 0.4) {
   set.seed(seed)

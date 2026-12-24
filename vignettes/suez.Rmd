@@ -153,9 +153,8 @@ hits = reqtl$gene[reqtl$fdr < 0.05]
 table(planted = truth$type[match(hits, truth$gene_id)], useNA = "ifany")
 ```
 
-All planted response eQTLs are found. The `NA` calls are genes without a planted effect: a few more than a
-5% FDR implies, which matches the mild inflation of `p_interact` above. Count noise makes the expression
-variance differ between conditions, and genotype x condition tests are sensitive to that. On real data,
+All planted response eQTLs are found. The `NA` calls are genes without a planted effect. Count noise makes the
+expression variance differ between conditions, and genotype x condition tests are sensitive to that. On real data,
 treat calls near the FDR threshold with care when the inflation factor is above 1.
 
 ## 7. Plot a response eQTL

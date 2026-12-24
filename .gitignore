@@ -5,18 +5,20 @@ src/*.so
 src/stan_files/*.o
 src/stan_files/*.hpp
 bench/results/out/
-bench/proto/*/pkg*/
-bench/proto/*/out/
+bench/results/linux/*/lib/
+bench/results/linux/*/src/
+bench/results/linux/*/logs/
+bench/results/linux/*/fit/
+bench/results/linux/*/Makevars.assert
+bench/proto/**/pkg*/
+bench/proto/**/out/
+bench/proto/**/data/
+bench/proto/**/*.rds
+bench/proto/**/*.log
+bench/proto/**/*.o
+bench/proto/**/*.so
+bench/proto/r12/numerical/gemm/
 bench/**/.cache/
-bench/proto/r12/*/pkg*/
-bench/proto/r12/*/out/
-bench/proto/r12/review/data/
-bench/proto/r12/**/*.o
-bench/proto/r12/**/*.so
-bench/proto/r12/numerical/gemm/gemm_*
-!bench/proto/r12/numerical/gemm/gemm_*.*
-bench/proto/r12/numerical/gemm/shape_*
-!bench/proto/r12/numerical/gemm/shape_*.*
 
 # suez vs tensorQTL comparison
 bench/tensorqtl/.pixi/

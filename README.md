@@ -58,15 +58,16 @@ confounders together), and refits the variance components exactly for every SNP.
 | Hidden confounders | PEER factors / PCs regressed out first, as fixed covariates | latent factors learned in step 1 as part of the random effect, shared by all genes |
 | Relatedness | usually ignored, or a separate mixed-model tool | kinship / GRM in the same covariance |
 | Variance components | none (OLS), or estimated once under the null (EMMAX-style) | re-estimated for each SNP and model by exact maximum likelihood (REML with respect to the condition and covariates) |
-| Null calibration | permutations (FastQTL beta approximation for gene-level p) | LRT with an F reference (exact for OLS, calibrated at small n), optional parametric bootstrap per SNP |
-| Speed | very fast: one vectorised regression per SNP (tensorQTL also runs on GPUs) | ~1,700-35,000 tests per second per core (see [timings](#parallel-processing-and-reproducibility)) |
+| Null calibration | permutations (FastQTL beta approximation for gene-level p) | LRT with an F reference (exact for OLS), optional parametric bootstrap per SNP |
+| Speed | very fast: one vectorised regression per SNP (tensorQTL also runs on GPUs) | ~1,900-40,000 tests per second per core (see [timings](#parallel-processing-and-reproducibility)) |
 
 A head-to-head benchmark on the same simulated data (tensorQTL on CPU and GPU, 200-4,000 samples, up to 1M cis
 tests, calibration and power against the simulated truth) is in the
 [suez vs tensorQTL report](https://ricardovialle.github.io/suez/doc/suez_vs_tensorqtl.html) (source and scripts:
-[bench/tensorqtl](bench/tensorqtl)). In short: with the default kernel suez on 8 cores was 1.4-5.7x faster than
-the fastest tensorQTL run; with a dense GRM it was 2-4x slower at 1,000-2,000 samples; and tensorQTL run on all
-samples of a repeated-measures design was miscalibrated (eQTL test λ up to 1.46), while suez stayed at λ 0.98-1.06.
+[bench/tensorqtl](bench/tensorqtl)). In short: with the default kernel suez on 8 cores ranged from about as fast to
+2.4x faster than the fastest tensorQTL run on repeated-measures data (1.5x slower with one sample per individual); with a dense GRM it was about equal at 400 samples and 2.4-5.5x slower at
+1,000-2,000 samples; and tensorQTL run on all
+samples of a repeated-measures design was miscalibrated (eQTL test λ up to 1.46), while suez stayed at λ 0.98-1.06. The benchmark was run with a development version between 0.5 and 0.6.
 
 **Advantages of suez**
 
@@ -103,7 +104,8 @@ install.packages("pak")
 pak::pak("ricardovialle/suez")
 ```
 
-You need a C++17 compiler (Xcode command line tools on macOS, Rtools on Windows, g++ or clang on Linux).
+suez runs on macOS and Linux (on Windows, use WSL2). You need a C++17 compiler (Xcode command line tools on macOS,
+g++ or clang on Linux).
 The Stan model compiles during installation, which takes about a minute. Dependencies, including
 rstan / StanHeaders >= 2.26, are installed automatically.
 
@@ -157,9 +159,9 @@ head(res[order(res$p_interact), c("gene", "cis_snp", "p_geno", "p_interact", "be
 
 ```
       gene cis_snp      p_geno   p_interact  beta_geno   se_geno
-1    gene1    snp1 0.008205507 4.713019e-06 0.34367690 0.1265651
-121 gene13  snp121 0.080817355 1.914605e-03 0.20458709 0.1162533
-103 gene11  snp103 0.655268155 9.233996e-03 0.04833264 0.1081731
+1    gene1    snp1 0.008994995 6.843571e-06 0.34408877 0.1272332
+121 gene13  snp121 0.084905129 2.299258e-03 0.20456565 0.1168939
+103 gene11  snp103 0.659833837 1.056279e-02 0.04828124 0.1087665
 ```
 
 The planted response eQTL, `gene1` / `snp1`, has the smallest interaction p-value.
@@ -168,9 +170,9 @@ The planted response eQTL, `gene1` / `snp1`, has the smallest interaction p-valu
 
 | Argument | Format |
 |---|---|
-| expression (`input`) | numeric matrix, genes x samples, log2 scale (e.g. log2 CPM). Row names are gene ids. Columns are samples, **in the same order as the rows of `anno`** (column names are not used for matching). |
-| `anno` | data.frame, one row per sample, with columns `individual` (id matching the genotype column names) and `condition` (factor / character for categories, numeric for a continuous condition, or a numeric basis matrix such as `splines::ns(age, df = 3)` for effects that change smoothly with the condition).; with `curve_at`, suez returns the fitted curves beta(condition) and mu(condition) with SEs). |
-| `genotype` | numeric matrix, SNPs x individuals, with ALT allele counts 0/1/2 (`NA` allowed: set to the SNP's mean count over its calls). Row names are SNP ids, column names individual ids. It can also be a `Rsamtools::TabixFile` of a bgzipped, indexed VCF (GT field). |
+| expression (`input`) | numeric matrix, genes x samples, log2 scale (e.g. log2 CPM). Row names are gene ids. No `NA`. Columns are samples, **in the same order as the rows of `anno`** (column names are not used for matching). |
+| `anno` | data.frame, one row per sample, with columns `individual` (id matching the genotype column names) and `condition` (factor / character for categories, numeric for a continuous condition, or a numeric basis matrix such as `splines::ns(age, df = 3)` for effects that change smoothly with the condition). No `NA`. |
+| `genotype` | numeric matrix, SNPs x individuals, with ALT allele counts 0/1/2 (`NA` allowed: set to the SNP's mean count over its calls). Values are rounded, so imputed dosages are tested as hard calls. Every individual of `anno` needs a column. Row names are SNP ids, column names individual ids. It can also be a `Rsamtools::TabixFile` of a bgzipped, indexed VCF (GT field). |
 | `snploc` | data.frame with columns `snpid`, `chr`, `pos`. |
 | `geneloc` | data.frame with columns `geneid`, `chr`, `left`, `right` (gene start and end). Genes in both `geneloc` and `rownames(input)` are tested. |
 | `kinship_matrix` (step 1, optional) | individuals x individuals relatedness matrix (e.g. a GRM from plink or GCTA), with row and column names that match `anno$individual`. |
@@ -221,15 +223,18 @@ res = map_interaction_qtl(input, genotype, geneloc, snploc, anno,
   covariates are projected out of the data and the kernel once, before the per-SNP fits
   (`project_covariates = TRUE`): the variance components are then REML with respect to them, and the time per SNP
   does not grow with the number of covariates. `project_covariates = FALSE` keeps them in every fit, by maximum
-  likelihood, as suez did before. Pipelines that call the per-gene fits themselves get the projected basis from
+  likelihood, as suez 0.5 did; the covariates must then not be collinear. Pipelines that call the per-gene fits themselves get the projected basis from
   `kernel_eigen(K, X0)`.
 - For each gene, SNPs with `snploc$chr == chr` and `left - cisdist < pos < right + cisdist` are tested.
-  SNPs with fewer than 5 ALT alleles in total, or no variation, are skipped. `maf_threshold` drops SNPs
-  whose minor allele frequency is at or below the threshold.
+  SNPs with fewer than 5 ALT alleles in total, or no variation, are always skipped. `maf_threshold` drops SNPs
+  whose minor allele frequency is at or below the threshold. Counts, frequencies and mean counts use every column of
+  `genotype`, so subset it to the individuals of `anno` first.
+- `curve_at`: condition values at which to return the fitted curves (with a basis, the basis at those values, e.g.
+  `predict(B, c(30, 50, 70))`).
 - `permutation_approach = "permute"` shuffles the genotype labels per gene (a null run); `"none"` skips the
   bootstrap (about a third less time).
-- With `debug = FALSE` (the default) all console output is suppressed during the run, and a gene that
-  fails with an error is dropped from the results. Use `debug = TRUE` to see progress and stop at the
+- With `debug = FALSE` (the default) output during the gene loop is suppressed, and a gene that fails with an error
+  is left out of the results, with a warning at the end. Use `debug = TRUE` to see progress and stop at the
   first error.
 
 ### Results
@@ -243,18 +248,22 @@ A data.frame with one row per tested gene x SNP:
 | `l_geno` | log-likelihood with the genotype added |
 | `l_interact` | log-likelihood with the genotype and genotype x condition terms |
 | `p_geno` | p-value of the genotype effect: likelihood-ratio test of `l_geno` vs `l0`, 1 df, F reference (see below) |
-| `df_interact` | degrees of freedom of the interaction test: 1 for a numeric condition, (levels - 1) for a factor |
+| `df_interact` | degrees of freedom of the interaction test: 1 for a numeric condition, (levels - 1) for a factor, the number of columns for a basis matrix; fewer at a SNP where some terms cannot be estimated (few carriers) |
 | `p_interact` | p-value of the genotype x condition (response eQTL) effect: LRT of `l_interact` vs `l_geno` |
 | `beta_geno`, `se_geno` | genotype effect per ALT allele, averaged over conditions, and its standard error (GLS, in normalized expression units) |
 | `l_boot_geno`, `l_boot_interact` | `permutation_approach = "boot"` only: log-likelihoods of the genotype and interaction models on one dataset simulated under the genotype-only model |
+| `beta_curve_<x>`, `se_beta_curve_<x>` | `curve_at` only: genotype effect per ALT allele at condition value x, and its SE |
+| `mu_curve_<x>`, `se_mu_curve_<x>` | `curve_at` only: expression trajectory of the no-genotype model, relative to the condition whose row of `curve_at` is 0 |
 
 Log-likelihoods leave out constants; only their differences are meaningful. A fit that fails gives `NA`.
 
 Every likelihood-ratio p-value (`p_geno`, `p_interact`, and `p_het`, `p_interact_het` in local-ancestry mode) refers
 the ratio to an F distribution, F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df, with n the number of contrasts
-(samples - 1, less the covariates projected out) and p the fixed effects of the larger model fitted on them. It equals the nested-model F test for OLS. A chi-square
-reference is anti-conservative at small n: with 574 samples and 40 covariates the null statistic is about 8% too
-large, lambda 1.13 for a 4-ancestry G x age test and 1.3 for G x ns(age, 3) (suez <= 0.5 used chi-square).
+(samples - 1, less the condition and covariates projected out) and p the fixed effects of the larger model fitted on
+them. It equals the nested-model F test for OLS. suez 0.5 and earlier used chi-square, which is anti-conservative at
+small n. With repeated samples n counts samples, not individuals, so p-values are somewhat too small when there are few
+individuals: for a condition that varies between individuals, null lambda was about 1.05-1.2 at 20 individuals and
+1.2-1.4 at 10 in simulations.
 
 `suez` does not write the results to disk; save them yourself, for example:
 
@@ -266,7 +275,7 @@ readr::write_tsv(res, "suez_results.tsv.gz")
 
 `2 * (l_boot_interact - l_boot_geno)` is one draw of the interaction likelihood ratio under the null of
 no interaction, for each SNP. Pooled over all tests, these draws give a null distribution for the observed
-ratios, which you can use to check or replace the chi-square p-values:
+ratios, which you can use to check or replace the p-values:
 
 ```r
 lr      = 2 * (res$l_interact - res$l_geno)
@@ -274,7 +283,7 @@ lr_null = 2 * (res$l_boot_interact - res$l_boot_geno)
 res$p_interact_boot = sapply(lr, function(x) mean(c(lr_null, Inf) >= x, na.rm = TRUE))
 ```
 
-The smallest possible empirical p-value is 1 / (number of tests + 1), so this works best on a full
+When `df_interact` differs between SNPs, pool the draws within each value of it. The smallest possible empirical p-value is 1 / (number of tests + 1), so this works best on a full
 genome-wide run.
 
 ### Checkpoint files
@@ -291,7 +300,7 @@ suez_checkpoints/
 Each file is a gzipped tab-separated table with the columns above, one row per SNP. If a run stops,
 calling `map_interaction_qtl()` again with the same `checkpoint_dir` reads finished genes from these files
 and only computes the rest. The files are reused as they are, so delete the directory (or use a new one)
-after changing the data or the arguments. Genes with no testable SNP get no file.
+after changing the data or the arguments. Gene names must be valid file names (no `/`). Genes with no testable SNP get no file.
 
 ## Local ancestry (admixed samples)
 
@@ -329,12 +338,12 @@ ancestry-a haplotypes, six nested models are fitted (each also includes the cond
 
 | Column | Meaning |
 |---|---|
-| `p_geno`, `df_geno` | any eQTL effect: M1 vs M0 (df = number of ancestries tested) |
+| `p_geno`, `df_geno` | any eQTL effect: M1 vs M0 (df = number of ancestry effects that can be estimated) |
 | `p_het`, `df_het` | eQTL effects differ between ancestries: M1 vs M1s |
 | `p_interact`, `df_interact` | any response eQTL: M2 vs M1c |
 | `p_interact_het` | responses differ between ancestries: M2 vs M2s |
 | `beta_<anc>`, `se_<anc>`, `p_<anc>` | eQTL effect per ALT allele on that ancestry's haplotypes (Wald, M1) |
-| `beta_interact_<anc>`, `se_interact_<anc>`, `p_interact_<anc>` | response effect on that ancestry (Wald, M2; numeric or 2-level condition) |
+| `beta_interact_<anc>`, `se_interact_<anc>`, `p_interact_<anc>` | response effect on that ancestry (Wald, M2). With several condition terms (a factor with more than 2 levels, a basis) only `p_interact_<anc>`, the joint F test of that ancestry's terms |
 | `af_<anc>`, `laprop_<anc>` | ALT frequency on that ancestry's haplotypes, and its share of haplotypes at the SNP |
 | `l0`, `l_geno`, `l_geno_shared`, `l_interact_null`, `l_interact`, `l_interact_shared` | log-likelihoods of M0 ... M2s |
 | `l_boot_interact_null`, `l_boot_interact` | bootstrap under M1c (`permutation_approach = "boot"`): `2 * (l_boot_interact - l_boot_interact_null)` is a null draw of the response LR |
@@ -372,39 +381,30 @@ Genes run in parallel on the registered `foreach` backend; register one before c
 
 ```r
 library(doMC); registerDoMC(8)                      # macOS / Linux (forked processes)
-# or: library(doParallel); registerDoParallel(8)    # any platform, including Windows
+# or: library(doParallel); registerDoParallel(8)
 ```
 
 Without a registered backend, genes run one at a time (with a `foreach` warning). Each gene draws its own
-random seed from your R session, so after `set.seed()` the results are the same for any number of cores
+random seed from your R session, so with `set.seed()` before each call the results are the same for any number of cores
 and either backend. For genome-wide runs on a cluster, you can also split genes across jobs (e.g. by
 chromosome) by subsetting `geneloc`.
 
-Each gene can also use several threads, `options(suez.threads = n)` (or the environment variable
+Each gene can also use several threads (not in local-ancestry mode), `options(suez.threads = n)` (or the environment variable
 `SUEZ_THREADS`); results are identical at any thread count. Forked workers are faster, but threads use far
 less memory: with a GRM at 2,000 samples, 1 process x 8 threads ran at about 75% of the speed of 8 workers
 with a quarter of their RAM. Use threads when there are few genes, large N or little memory; total CPUs =
 workers x threads.
 
-With a `sample_kernel` (e.g. a GRM), genes are processed by position in blocks: each SNP's genotype and
-interaction columns are rotated into the kernel's eigenbasis once per block, on all cores, rather than once for
-every gene whose cis window contains it. A block holds at most `options(suez.rotate_mem)` bytes of rotated
-columns (default `2e9`, 2 GB; at 2,000 samples one SNP takes 32 KB with one interaction term), and with
-several workers each block needs at least 16 genes per worker (a block is one round of the workers; with fewer
-genes they wait for each other). When such blocks would not fit in the cap, rotate-once is not used. With
-human-cohort cis windows (+-1 Mb, each SNP in ~10 genes' windows; 500 individuals x 2 conditions) the 2 GB default
-runs ~1.9x faster than a 50 MB cap, on 1 or 8 cores, at ~2.1-2.4 GB of memory; this does not grow with the number of
-genes. On a machine with little memory, lower it (e.g. `options(suez.rotate_mem = 5e8)`).
-It is used when the rotations it saves exceed about 2 GFLOP per worker (e.g. not for 200 samples on 8 cores,
-where its setup costs more than it saves); `options(suez.rotate_once = TRUE)` or `FALSE` forces it on or off
-(results agree to rounding).
+With a `sample_kernel` (e.g. a GRM), genotype columns are transformed once and shared by genes with overlapping cis
+windows. This uses up to `options(suez.rotate_mem)` bytes (default `2e9`, 2 GB); lower it on a machine with little
+memory, e.g. `options(suez.rotate_mem = 5e8)`. suez decides by itself when the sharing pays off;
+`options(suez.rotate_once = TRUE)` (which can exceed the memory cap) or `FALSE` forces it, and results agree to rounding.
 
-Rough timings on an Apple M5 (current version, one core, bootstrap on, R's reference BLAS/LAPACK;
-`bench/EXPERIMENT_LOG.md`, round 12): step 2 runs about 35,000 tests per second with 400 samples and the
-default kernel (60,000 tests in 1.7 s), 6,215 tests with 4,000 samples in 1.2 s, about 5,000 per second with
-a dense GRM at 1,000 samples, and about 1,700 per second with a GRM, 10 covariates and 850 samples. Step 1
-takes a few seconds for 200-400 samples whatever the number of genes. With 8 forked workers expect about 4x
-on Apple silicon (its efficiency cores are slower). For an explicit `sample_kernel`, the eigen-decomposition
+Rough timings of suez 0.6.0 on an Apple M5 (one core, bootstrap on, R's reference BLAS/LAPACK). Step 2 runs about 40,000
+tests per second with 400 samples and the default kernel, 5,200 with 4,000 samples, 12,500 with a GRM, 10 covariates and
+850 samples, and 1,900 with a dense GRM at 2,000 samples. The time does not grow with the number of covariates. Step 1
+depends on the number of samples (about 4 s at 400, 90 s at 1,000), not on the number of genes. With 8 forked workers
+expect about 4x on Apple silicon (its efficiency cores are slower). For an explicit `sample_kernel`, the eigen-decomposition
 uses LAPACK through R when R links an optimised BLAS/LAPACK (OpenBLAS, MKL, Accelerate/vecLib, BLIS,
 FlexiBLAS, ATLAS) and Eigen's solver otherwise; `options(suez.eigen_solver = "eigen")` or `"lapack"` forces
 one. Data fits are the same either way; bootstrap draws for a given seed depend on the eigenbasis (same
@@ -412,11 +412,11 @@ distribution). Linux checks and timings: `bench/linux/run_checks.sh`.
 
 ## Tests
 
-`tests/` run with `R CMD check` (about 15 s). They compare every likelihood-ratio test with an exact
-reference (including a likelihood with two peaks and every local-ancestry model), check recovery of known
-variances in step 1, the local-ancestry estimates against Tractor's linear model, `read_tractor()`, results
-on 1 vs 2 cores and on 1-8 threads, invariance to the kernel's scale (optima at the h = 0 / 1 boundaries),
-checkpoint files and the error checks.
+`tests/` run with `R CMD check` (about 20 s). They compare every likelihood-ratio test with an exact reference (including
+a likelihood with two peaks and every local-ancestry model), the fits with projected covariates with an independent
+REML reference, and the local-ancestry estimates with Tractor's linear model. They also check the recovery of known
+variances in step 1, terms that cannot be estimated, wrong inputs, checkpoint files, and equal results on any number of
+cores and threads.
 
 ## Citation
 

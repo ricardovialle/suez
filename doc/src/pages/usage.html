@@ -14,7 +14,7 @@
       <div class="eyebrow">Getting started</div>
       <h2 id="install">Install</h2>
       {{EX:install}}
-      <p class="small prose">Needs a C++17 compiler (Xcode command line tools, Rtools, or g++/clang). Dependencies, including rstan and StanHeaders ≥ 2.26, install automatically. On Windows use <code>doParallel::registerDoParallel()</code> instead of doMC.</p>
+      <p class="small prose">Needs a C++17 compiler (Xcode command line tools, or g++/clang on Linux). Dependencies, including rstan and StanHeaders ≥ 2.26, install automatically. On Windows, use WSL2.</p>
     </div>
 
     <div class="stack">
@@ -60,6 +60,7 @@
           <tr><td><code>cisdist = 1e5</code></td><td>Window around the gene body.</td></tr>
           <tr><td><code>maf_threshold = 0</code></td><td>Drop SNPs at or below this minor allele frequency. SNPs with fewer than 5 ALT alleles are always skipped.</td></tr>
           <tr><td><code>covariates = NULL</code></td><td>Samples × q fixed effects: a matrix or data.frame (factors are expanded).</td></tr>
+          <tr><td><code>project_covariates = TRUE</code></td><td>Remove the condition and covariates once, before the per-SNP fits (REML), so their number does not slow the scan. <code>FALSE</code> keeps them in every fit, by maximum likelihood.</td></tr>
           <tr><td><code>curve_at = NULL</code></td><td>Condition values at which to return β(condition) and μ(condition) with SEs.</td></tr>
           <tr><td><code>local_ancestry = NULL</code></td><td>Tractor files from <code>read_tractor()</code>: ancestry-specific effects.</td></tr>
           <tr><td><code>checkpoint_dir = NULL</code></td><td>Write each gene's results as it finishes; a rerun resumes.</td></tr>
@@ -176,7 +177,7 @@
       <h2 id="calibration">Checking calibration and the bootstrap</h2>
       {{EX:calibration}}
       <div class="fig"><div class="head"><h4>Are the p-values calibrated?</h4><div class="legend"><span><i class="sw dot" style="background:var(--geno)"></i>eQTL test</span><span><i class="sw dot" style="background:var(--inter)"></i>response test</span></div></div><div id="f-calib"></div><p class="read" id="t-calib"></p></div>
-      <p class="small prose">Most genes have no response eQTL, so λ of <code>p_interact</code> over all tests should be near 1. Each SNP's bootstrap columns give one draw of the interaction likelihood ratio under the genotype-only model. Pooled over a genome-wide run, they form an empirical null for the observed ratios (smallest possible p-value: 1 / (tests + 1)). In local-ancestry mode use <code>l_boot_interact_null</code> in place of <code>l_boot_geno</code>.</p>
+      <p class="small prose">Most genes have no response eQTL, so λ of <code>p_interact</code> over all tests should be near 1. Each SNP's bootstrap columns give one draw of the interaction likelihood ratio under the genotype-only model. Pooled over a genome-wide run, they form an empirical null for the observed ratios (smallest possible p-value: 1 / (tests + 1)). When <code>df_interact</code> differs between SNPs, pool within each value of it. In local-ancestry mode use <code>l_boot_interact_null</code> in place of <code>l_boot_geno</code>.</p>
     </div>
     <div class="stack">
       <h2 id="permutation">A permutation null run</h2>
@@ -193,8 +194,8 @@
       {{EX:scaling}}
       <div class="fig"><div class="head"><h4>Speed-up with forked workers</h4><div class="legend" id="l-scale"></div></div><div id="f-scale"></div><p class="read" id="t-scale">Step 2, measured on the <a href="performance.html#cores">benchmark workloads</a>; the dashed line is perfect scaling. The dense-GRM workload at 2,000 samples (XL_grm) scales least; for large kernels, threads reach similar speed with far less memory.</p></div>
       <ul class="prose">
-        <li><b>Workers</b> (doMC forks) are fastest; <b>threads</b> share one process's memory: with a GRM at 2,000 samples, 1 process × 8 threads ran at about 75% of the speed of 8 workers with a quarter of their RAM.</li>
-        <li><b>Reproducible</b>: each gene draws its seed from your session, so after <code>set.seed()</code> results are identical for any number of workers or threads.</li>
+        <li><b>Workers</b> (doMC forks) are fastest; <b>threads</b> (not in local-ancestry mode) share one process's memory: with a GRM at 2,000 samples, 1 process × 8 threads ran at about 75% of the speed of 8 workers with a quarter of their RAM.</li>
+        <li><b>Reproducible</b>: each gene draws its seed from your session, so with <code>set.seed()</code> before each call results are identical for any number of workers or threads.</li>
         <li><b>Checkpoints</b> are reused as they are: delete the directory after changing data or arguments.</li>
         <li><b>Memory</b>: step 1 and an explicit kernel are N × N. The default same-individual kernel is built analytically and stays light at thousands of samples.</li>
       </ul>
@@ -214,8 +215,8 @@
       <tbody>
         <tr><td><code>gene</code>, <code>cis_snp</code></td><td>Gene and SNP ids</td></tr>
         <tr><td><code>l0</code>, <code>l_geno</code>, <code>l_interact</code></td><td>Log-likelihoods without genotype, with genotype, with genotype × condition (only differences are meaningful)</td></tr>
-        <tr><td><code>p_geno</code></td><td>eQTL test: likelihood ratio of <code>l_geno</code> vs <code>l0</code>, 1 df</td></tr>
-        <tr><td><code>df_interact</code>, <code>p_interact</code></td><td>Response test: <code>l_interact</code> vs <code>l_geno</code>; df = condition columns</td></tr>
+        <tr><td><code>p_geno</code></td><td>eQTL test: likelihood ratio of <code>l_geno</code> vs <code>l0</code>, 1 df, F reference (below)</td></tr>
+        <tr><td><code>df_interact</code>, <code>p_interact</code></td><td>Response test: <code>l_interact</code> vs <code>l_geno</code>; df = condition columns that can be estimated at the SNP. Every likelihood-ratio p-value uses an F reference, F = (exp(LR / n) &minus; 1) (n &minus; p) / df on (df, n &minus; p) df, with n contrasts and p fixed effects of the larger model. It is exact for OLS; with repeated samples of few individuals (about 20 or fewer) p-values are somewhat too small</td></tr>
         <tr><td><code>beta_geno</code>, <code>se_geno</code></td><td>GLS genotype effect per ALT allele and its SE, in normalized expression units</td></tr>
         <tr><td><code>l_boot_geno</code>, <code>l_boot_interact</code></td><td>Bootstrap draw under the genotype-only model (<code>"boot"</code>)</td></tr>
         <tr><td><code>beta_curve_x</code>, <code>se_beta_curve_x</code></td><td>With <code>curve_at</code>: β at condition x (per ancestry in local-ancestry mode: <code>beta_curve_&lt;anc&gt;_x</code>)</td></tr>

@@ -22,8 +22,13 @@ read_tractor = function(prefix, ancestry_names = NULL) {
     f[order(k)]
   }
   fd = find("dosage"); fh = find("hapcount")
+  number = function(f) sort(as.integer(sub(".*\\.anc([0-9]+)\\..*", "\\1", f)))
   if (length(fd) < 2 || length(fd) != length(fh))
     stop("expected one dosage and one hapcount file per ancestry (at least 2) for prefix ", prefix, call. = FALSE)
+  if (anyDuplicated(number(fd)) || !identical(number(fd), number(fh)))
+    stop("dosage and hapcount files of prefix ", prefix, " must hold each ancestry number once (is there both a .txt and a .txt.gz?)", call. = FALSE)
+  if (!is.null(ancestry_names) && length(ancestry_names) != length(fd))
+    stop("ancestry_names needs one name per ancestry (", length(fd), ").", call. = FALSE)
   rd = function(f) {   # CHROM POS ID REF ALT, then one column per individual
     n = length(strsplit(readLines(f, n = 1), "\t")[[1]])
     readr::read_tsv(f, col_types = paste0("cdccc", strrep("d", n - 5)), progress = FALSE)
@@ -40,7 +45,7 @@ read_tractor = function(prefix, ancestry_names = NULL) {
     as_mat(d)
   })
   dosage = read_all(fd); hapcount = read_all(fh)
-  nm = if (is.null(ancestry_names)) paste0("anc", seq_along(fd) - 1) else ancestry_names
+  nm = if (is.null(ancestry_names)) paste0("anc", number(fd)) else ancestry_names
   names(dosage) = names(hapcount) = nm
   list(dosage = dosage, hapcount = hapcount,
        snploc = data.frame(snpid = id, chr = meta$chr, pos = meta$pos, stringsAsFactors = FALSE))
@@ -52,7 +57,9 @@ check_local_ancestry = function(la, individuals) {
     stop("local_ancestry must be a list with `dosage` and `hapcount` (see read_tractor()).", call. = FALSE)
   k = length(la$dosage)
   if (k < 2 || length(la$hapcount) != k) stop("local_ancestry needs >= 2 ancestries, with one dosage and one hapcount matrix each.", call. = FALSE)
-  if (is.null(names(la$dosage))) names(la$dosage) = paste0("anc", seq_len(k) - 1)
+  if (is.null(names(la$dosage))) names(la$dosage) = if (is.null(names(la$hapcount))) paste0("anc", seq_len(k) - 1) else names(la$hapcount)
+  if (!is.null(names(la$hapcount)) && !identical(names(la$hapcount), names(la$dosage)))
+    stop("local_ancestry$dosage and $hapcount must have the same ancestry names, in the same order.", call. = FALSE)
   names(la$hapcount) = names(la$dosage)
   ref = la$dosage[[1]]
   for (m in c(la$dosage, la$hapcount)) {
@@ -80,7 +87,7 @@ std_cols = function(M) {   # centre and scale; a constant column becomes 0 (= te
 # with curve_cols = ncol(C), and the gene's unrotated y (mu_curve_*).
 la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold, curve_at = NULL, sdC = NULL,
                    eig = NULL, y = NULL) {
-  k = length(D); anc = names(D); ind = anno$individual; q = ncol(C)
+  k = length(D); anc = names(D); ind = as.character(anno$individual); q = ncol(C)
   Gt = Reduce(`+`, D)[, unique(ind), drop = FALSE]             # SNPs x individuals, total ALT dosage
   keep = rowSums(Gt) >= 5 & rowSums(Gt != Gt[, 1]) > 0   # >= 5 ALT alleles, not constant
   if (maf_threshold > 0) { af = rowMeans(Gt) / 2; keep = keep & pmin(af, 1 - af) > maf_threshold }

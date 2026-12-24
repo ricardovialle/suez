@@ -5,6 +5,6 @@ a = commandArgs(TRUE); suppressPackageStartupMessages(library(suez, lib.loc = a[
 cases = readRDS(a[2])
 saveRDS(lapply(cases, function(P) tryCatch({
   t0 = proc.time()[["elapsed"]]
-  out = lapply(P$genes, function(g) { set.seed(g$seed); .Call("suez_fit_gene", P$U, P$lambda, g$Uy, P$UX0, g$G, P$C, P$boot, PACKAGE = "suez") })
+  out = lapply(P$genes, function(g) { set.seed(g$seed); do.call(.Call, c(list("suez_fit_gene", P$U, P$lambda, g$Uy, P$UX0, g$G, P$C, P$boot), if (getNativeSymbolInfo("suez_fit_gene", "suez")$numParameters == 8L) list(FALSE), PACKAGE = "suez")) })
   list(out = out, time = proc.time()[["elapsed"]] - t0)
 }, error = function(e) e)), a[3])

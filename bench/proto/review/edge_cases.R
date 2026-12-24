@@ -119,7 +119,7 @@ res = do.call(rbind, lapply(names(cases), function(nm) {
   if (inherits(b, "error") || inherits(c, "error")) {
     same = inherits(b, "error") && inherits(c, "error")
     return(data.frame(case = nm, kind = tag[[nm]], max_dl = NA, rel_beta = NA, rel_se = NA, df = NA, na_mismatch = NA,
-                      result = if (same) "PASS (both error)" else paste("FAIL error:", conditionMessage(if (inherits(c, "error")) c else b))))
+                      result = if (same) paste("FAIL both error:", conditionMessage(b)) else paste("FAIL error:", conditionMessage(if (inherits(c, "error")) c else b))))
   }
   x = compare(b, c)
   A = do.call(rbind, lapply(b$out, `[[`, "res")); B = do.call(rbind, lapply(c$out, `[[`, "res"))

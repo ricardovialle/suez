@@ -1,5 +1,7 @@
 # suez performance optimization: final report
 
+Prototypes, logs and briefs named below that are not in the tree are in the history: `git show ff302c3:<path>`.
+
 Branch `perf-optimization` (suez 0.5) vs git tag `perf-baseline` (suez 0.4). Apple M5 (4 performance + 6
 efficiency cores), 16 GB, macOS, R 4.6.0 with the reference BLAS/LAPACK, clang -O2. Full chronology:
 `bench/EXPERIMENT_LOG.md`; specialist reports: `bench/proto/<role>/REPORT.md`.
@@ -166,9 +168,8 @@ model):
 ## 9. Reproduce
 
 ```bash
-git checkout perf-optimization
 mkdir -p bench/lib/baseline bench/lib/final
-git worktree add /tmp/suez-baseline perf-baseline && R CMD INSTALL --no-docs --library=bench/lib/baseline /tmp/suez-baseline
+git worktree add /tmp/suez-baseline fa38046 && R CMD INSTALL --no-docs --library=bench/lib/baseline /tmp/suez-baseline
 R CMD INSTALL --no-docs --library=bench/lib/final .
 Rscript bench/sim.R                         # datasets -> bench/data/ (~400 MB)
 bench/final_bench.sh 3                      # serial benchmark, ~40 min -> bench/results/runs_final.tsv
@@ -177,6 +178,5 @@ bench/validate_boot.sh final                # end-to-end validation vs baseline 
 Rscript bench/summarize_equivalence.R final # -> bench/results/equivalence_final.tsv
 Rscript bench/proto/review/edge_cases.R lib:bench/lib/final
 for t in tests/*.R; do Rscript -e ".libPaths(c('bench/lib/final', .libPaths())); source('$t')"; done
-R CMD build . && R CMD check --no-manual suez_0.5.tar.gz
+R CMD build . && R CMD check --no-manual suez_*.tar.gz
 ```
-Kernel-level comparisons: `Rscript bench/proto/h2h.R 20 S M_grm L` (prototypes listed in its `CANDS`).

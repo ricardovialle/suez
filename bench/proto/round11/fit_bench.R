@@ -9,7 +9,7 @@ snps <- if (length(args) > 4) as.integer(args[5]) else 50L
 inter <- length(args) > 5 && args[6] == "1"
 library(suez, lib.loc = lib)
 sym <- utils::getFromNamespace("suez_fit_gene", "suez")   # native symbol
-fit <- function(...) .Call(sym, ...)
+fit <- function(...) if (sym$numParameters == 7L) .Call(sym, ...) else .Call(sym, ..., FALSE)   # 8th argument: cov, since 0.6
 
 set.seed(1)
 Z <- scale(matrix(rbinom(n * 3000, 2, 0.3), n)); K <- tcrossprod(Z) / 3000; rm(Z)

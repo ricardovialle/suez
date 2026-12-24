@@ -69,7 +69,7 @@ done
 # ---- suez_fit_gene timings: refs vs working tree, interleaved, 1 BLAS thread -------------------------------
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 for ref in $REFS; do
-  rm -rf "$OUT/src/$ref"; mkdir -p "$OUT/src/$ref"; git archive "$ref" | tar -x -C "$OUT/src/$ref"
+  rm -rf "$OUT/src/$ref"; mkdir -p "$OUT/src/$ref"; git archive "$ref" -- . ':!bench' | tar -x -C "$OUT/src/$ref"
   build "$ref" "$OUT/src/$ref" || true
 done
 for N in $NS; do for i in 0 1; do for r in $(seq "$REPS"); do for lab in $REFS cur; do

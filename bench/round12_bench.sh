@@ -1,6 +1,7 @@
 #!/bin/bash
 # Round 12+ benchmark: implementations interleaved within each repetition, serial.
 #   bench/round12_bench.sh <reps> <impl> [impl ...]     (impls = builds in bench/lib/<impl>)
+# Datasets: Rscript bench/sim.R; Rscript bench/proto/r12/review/datasets12.R
 # Env: RUNS (output tsv, default bench/results/runs_r12.tsv), DS1 (1-core datasets), DSC (multi-core datasets),
 #      CORES (multi-core counts), STEP1 (datasets for learn_covariance).
 reps=$1; shift; impls_fwd="$*"

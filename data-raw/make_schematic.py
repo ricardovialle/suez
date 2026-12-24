@@ -153,9 +153,9 @@ text(bx, Y2 + 290, "grid, then Newton at every local peak", 11.5, S2, "600")
 # column c: tests
 tx = X2 + 540
 text(tx, Y2 + 82, "Likelihood-ratio tests", 13, INK, "700")
-text(tx, Y2 + 108, "p_geno", 13.5, S2, "700"); text(tx, Y2 + 126, "M1 vs M0,  χ²_{1}", 12, MUTED)
-text(tx, Y2 + 154, "p_interact", 13.5, S2, "700"); text(tx, Y2 + 172, "M2 vs M1,  χ²_{df_interact}", 12, MUTED)
-text(tx, Y2 + 186, "(response eQTL)", 12, MUTED)
+text(tx, Y2 + 108, "p_geno", 13.5, S2, "700"); text(tx, Y2 + 126, "M1 vs M0,  F_{1, n-p}", 12, MUTED)
+text(tx, Y2 + 154, "p_interact", 13.5, S2, "700"); text(tx, Y2 + 172, "M2 vs M1,  F_{df, n-p}", 12, MUTED)
+text(tx, Y2 + 192, "(response eQTL)", 12, MUTED)
 rect(tx - 6, Y2 + 202, 158, 74, "#ffffff", S2L, r=6, dash="4 3")
 text(tx + 4, Y2 + 222, "optional bootstrap", 12, INK, "600")
 for i, l in enumerate(["simulate under M1 to", "calibrate p_interact", "(l_boot_* columns)"]):

@@ -1,5 +1,7 @@
 # Experiment log
 
+Prototypes, logs and briefs named below that are not in the tree are in the history: `git show ff302c3:<path>`.
+
 Hardware: Apple M5 (4 performance + 6 efficiency cores), 16 GB RAM, macOS; R 4.6.0 with the reference
 BLAS/LAPACK; clang++ -O2 (R defaults). Baseline: git tag `perf-baseline` (suez 0.4), installed in
 `bench/lib/baseline`.

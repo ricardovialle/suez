@@ -15,9 +15,9 @@ learn_covariance(
 )
 }
 \arguments{
-\item{input}{[genes x samples] Normalized (e.g. quantile normalized) matrix of log2 gene expression}
+\item{input}{Normalized (e.g. quantile normalized) matrix (genes x samples) of log2 gene expression, without NA}
 
-\item{anno}{[samples x 2] data.frame with `individual` and `condition` columns. `condition` may be a factor/character (one effect per level) or numeric (one slope), or a numeric basis matrix such as `splines::ns(age, df = 3)` (one effect per column). If a kinship matrix is provided the row and column names must correspond to the values used in the `individual` column.}
+\item{anno}{data.frame, one row per sample, without NA, with \code{individual} and \code{condition} columns. \code{condition} may be a factor/character (one effect per level) or numeric (one slope), or a numeric basis matrix such as \code{splines::ns(age, df = 3)} (one effect per column). If a kinship matrix is provided the row and column names must correspond to the values used in the \code{individual} column.}
 
 \item{kinship_matrix}{Representing relatedness between individuals. Optional.}
 
@@ -30,9 +30,9 @@ learn_covariance(
 \item{...}{passed to rstan::optimizing}
 }
 \value{
-list: `cov_suez` [samples x samples], the latent-factor, same-individual and kinship parts
-of the covariance (no isotropic noise: pass it as `sample_kernel` to [map_interaction_qtl]), and
-`optimized_fit`, the rstan::optimizing result (factors `x_adjustable` are in the contrast basis).
+list: \code{cov_suez} (samples x samples), the latent-factor, same-individual and kinship parts
+of the covariance (no isotropic noise: pass it as \code{sample_kernel} to \link{map_interaction_qtl}), and
+\code{optimized_fit}, the rstan::optimizing result (factors \code{x_adjustable} are in the contrast basis).
 }
 \description{
 Function to learn covariance structure across samples using latent factors
@@ -44,4 +44,6 @@ x_p) are fitted by maximum likelihood of the N - rank(X) contrasts orthogonal to
 condition effects are removed exactly, without treating the regression residuals (which have no
 variance along X) as N-dimensional data. A same-condition kernel lies in the span of X, so it has no
 variance left to model and is not a component.
+
+The optimizer starts from random latent factors: call \code{set.seed()} first for a reproducible fit.
 }

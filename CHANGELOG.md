@@ -1,161 +1,80 @@
 # Changelog
 
-## Fix: local-ancestry terms that are not estimable (rare ancestries)
+## 0.6.0
 
-- Which terms of a SNP's models are estimable is now decided from the rank of its whole design (1, C, LA_a, G_a,
-  LA_a x C, G_a x C; `suez_la_rank`, src/lmm.cpp), at 1 - R^2 < 1e-8 by orthogonalisation, not one term x condition column
-  at a time. With few carriers of an ancestry its columns are jointly collinear; whether the fit noticed depended on
-  rounding, so `p_interact_<anc>` was NA or a value by chance, and the df of `p_interact` were too large (conservative
-  p-values: null lambda 0.25-0.48 at such pairs, now 0.99). Present since local-ancestry mode was added.
-- An ancestry whose genotype x condition terms are not all estimable has NA `beta_interact_*`, `se_interact_*`,
-  `p_interact_*` and `beta_curve_*`; `df_interact`, `p_interact` and `p_interact_het` count the estimable terms only. The
-  same gap existed, more rarely, with a linear condition and in the main model (e.g. every carrier homozygous for the
-  ancestry and heterozygous for the allele): `beta_*`, `se_*`, `p_*` are then NA and `df_geno`, `df_het` smaller.
-- The covariates are not part of the check: same df and NAs with `project_covariates` TRUE or FALSE. Pairs with a
-  full-rank design are unchanged. Cost (4 ancestries, 900 samples): 0.01-0.04 ms per SNP,
-  up to ~0.5 ms at SNPs that need the exact step with ns(3).
+#### Results that change
 
-## Condition and covariates projected out by default (ML -> REML with respect to them)
+Read this before comparing results with 0.5.
 
-- `map_interaction_qtl(project_covariates = TRUE)`, the new default in standard and local-ancestry mode: the null design
-  X0 (condition terms and `covariates`) is removed once, by working on the contrasts orthogonal to the intercept and
-  X0, so the per-SNP fits have no covariate columns. **Results change slightly**: the variance components are REML
-  with respect to X0 instead of maximum likelihood, which underestimates them when there are many covariates. The
-  kernel share h and sigma2 (and so SEs of `beta_geno`, which had no residual-df scaling) go up; p-values move where h
-  does, and are the same for ordinary regression. Log-likelihoods are on fewer contrasts: only their differences
-  compare with earlier versions. The residual df of the F reference are unchanged. A tested term in the span of X0 is
-  an absent term (p_geno 1, effect NA; in local-ancestry mode it leaves the df).
-- `project_covariates = FALSE` reproduces 661ccda exactly (identical() outputs).
-- New exported `kernel_eigen(K, X0, curve_cols)`: the projected eigenbasis, for pipelines that call
-  `suez_fit_gene` / `la_gene` themselves (with a zero-column `UX0`). `la_gene` has new last arguments `eig` and `y`,
-  needed only for `curve_at` with a projected basis: `mu_curve_*` then come from the GLS effects of the condition
-  terms recovered from that basis. The default kernel keeps its sparse basis (only the few directions that hold X0
-  are rotated).
-- Null simulation (401 samples, 92 covariates, 4 ancestries, GRM, 3000 tests): lambda of `p_geno` 1.02 (was 1.07),
-  `p_interact` 0.99 (was 1.03).
-- Time per SNP (Apple silicon, 1 core, setup included): 401 samples, 92 covariates, GRM: 4.39 -> 0.60 ms with local
-  ancestry, 0.72 -> 0.045 ms without; 1000 samples, default kernel: 0.030 ms with no covariates (unchanged),
-  0.26 -> 0.046 ms with 60; 1000 samples, GRM, 10 covariates: 0.19 -> 0.15 ms.
-- tests/projection_checks.R: every model, effect, SE and curve against an independent REML reference.
+- **p-values use an F reference.** `p_geno`, `p_interact`, `p_het` and `p_interact_het` refer the likelihood ratio to
+  F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df instead of chi-square(df). The chi-square p-values were too small
+  at moderate n. In a null simulation (n = 574, 28 covariates, 4 ancestries) lambda of `p_interact` goes from 1.15-1.18
+  to 0.96-0.98 with a linear condition and from 1.52-1.53 to 1.01-1.02 with `ns(age, 3)`.
+- **The condition and covariates are projected out by default** (`project_covariates = TRUE`). The variance components are
+  REML with respect to them, so SEs go up slightly and p-values move where the variance ratio does. In a null simulation
+  (401 samples, 92 covariates, GRM) lambda of `p_geno` goes from 1.07 to 1.02. Log-likelihoods are on fewer contrasts,
+  so only their differences compare with 0.5. `project_covariates = FALSE` keeps the maximum-likelihood fits of 0.5.
+- **Terms that cannot be estimated are left out and not counted.** With few carriers of an allele or an ancestry, the
+  genotype x condition columns of a SNP can be collinear together although no single one is. The rank of the whole design
+  now decides. `df_interact` (and `df_geno`, `df_het` with local ancestry) count the estimable terms only, a test without
+  any is NA, and so are the effects and curves that are not unique. Before, the df could be too large (conservative
+  p-values), and in local-ancestry mode a lost interaction likelihood could give p_interact = 0 at SNPs without effect.
+- **Missing genotypes get the SNP's mean count** over its calls, instead of an SVD reconstruction per gene.
+- Bootstrap draws for a given seed differ from 0.5 (same distribution).
 
-## suez_fit_gene: G x C effects without refits (documentation and test)
+#### Fixed
 
-- The interaction model's G x C effects and SEs were already returned by `suez_fit_gene` when its last argument (`cov`)
-  is TRUE, as `gx`: columns 1..k1 (k1 = 1 + ncol(C)) are the per-allele effects of G and G x C_1..C_q, the next k1^2
-  their covariance (column-major), NA for a column left out at that SNP. With one C column, b_gi = `gx[, 2]` and its
-  SE = `sqrt(gx[, 6])`. No change to the fits. tests/model_checks.R compares them with per-SNP refits.
+- `anno$individual` as a factor or integer picked genotype and kinship columns by position, which silently paired samples
+  with the wrong individuals. Ids are now always matched by name. **Results of earlier versions with such ids should be
+  recomputed**, unless the column order happened to agree with the codes.
+- Inputs that gave wrong or empty results without a message now stop with one. These are NA in `input` (ranked as the
+  highest value by the default normalization), NA in `anno`, an `anno` with a different number of samples, individuals
+  without a genotype column, a genotype that is not a matrix or `TabixFile`, NA in `snploc$pos`, duplicated gene ids and
+  an unknown `permutation_approach`.
+- Genes that fail are reported in a warning at the end of the run.
+- Checkpoint files are complete or absent, also after a crash. Resuming works with gene or SNP ids that look like numbers.
+- A SNP without any call removed its whole gene when `maf_threshold` > 0.
+- Unused levels of a factor condition changed `df_interact` or gave NA per-ancestry results.
+- `learn_covariance(P = 1)` crashed R. A `P` that is too large and a one-level character condition are handled.
+- `read_tractor()` takes the ancestry numbers from the file names, and stops when one is there twice. `dosage` and
+  `hapcount` with different ancestry names are refused.
+- Mapping with one condition and no covariates crashed on x86 for genes with more than about 50 cis-SNPs.
+- The caller's own message sink is restored after a run.
+- C++ entry points check the sizes of their inputs and refuse non-finite values. A failed thread start no longer ends R.
+- Source installs work without gfortran.
 
-## Fix: likelihood-ratio p-values use an F reference (calibrated at small n)
+#### New
 
-- `p_geno` and `p_interact`, and in local-ancestry mode `p_geno`, `p_het`, `p_interact` and `p_interact_het`, refer
-  the ML likelihood ratio to F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df (`lrt_p`, R/lmm.R), n the number of
-  contrasts and p the fixed effects of the larger model, instead of chi-square(df). The ML statistic is about
-  n / (n - p) times too large under the null: PARDoS (574 donors, about 40 covariates, chr22 with age permuted) gave
-  the same inflation under the null as in the observed scan, lambda 1.13 (4 ancestries x age) and 1.29 (x ns(age, 3)),
-  and false gene-level hits. In a null simulation like it (n = 574, 28 covariates, 4 ancestries) lambda of
-  p_interact goes from 1.15-1.18 to 0.96-0.98 (linear condition) and from 1.52-1.53 to 1.01-1.02 (ns(age, 3)).
-  Likelihoods, Wald columns and the bootstrap draws are unchanged; p-values at large n barely move.
-- tests/model_checks.R: with one sample per individual and the default kernel, `p_geno` and `p_interact` equal
-  lm()'s nested F tests. tests/local_ancestry_checks.R: the null calibration band is now 0.8-1.2, for p_geno too.
+- Smooth condition effects: `anno$condition` can be a numeric basis matrix such as `splines::ns(age, df = 3)`.
+  `p_interact` then tests all genotype x basis terms jointly.
+- `curve_at` returns the fitted genotype-effect and expression curves at chosen condition values, with SEs, also per
+  ancestry.
+- Local ancestry with several condition terms: `p_interact_<anc>` is the joint F test of that ancestry's terms.
+- `kernel_eigen()`: the projected eigenbasis, for pipelines that call the per-gene fits themselves.
+- Options `suez.threads`, `suez.rotate_mem`, `suez.rotate_once` and `suez.eigen_solver` (see the README).
 
-## Fix: local-ancestry interaction tests with a spline condition (or any condition)
+#### Faster, with less memory
 
-- `la_gene` leaves out, per SNP, every term x condition column (LA_a x C_j, G_a x C_j, G_sum x C_j) in the span of
-  1, C, the term and its earlier x C columns (1 - R^2 < 1e-8). An ancestry carried by one or two individuals made
-  LA_a x C_j a copy of LA_a; the C++ fit relied on its pivot tolerance (1e-14) to drop it, which rounding in the
-  moments / rotation chunks exceeded in some SNP blocks, and the interaction likelihood was lost (PARDoS chr22, one
-  EAS haplotype in 574 donors: l_interact 1090 vs 138 exact, joint p_interact = 0 at SNPs without effect, depending
-  on the SNP's position in the gene's window). The LRT df now counts only the estimable G x C terms, and the joint
-  per-ancestry test and curve of an ancestry with a left-out G x C column are NA. The genotype (M0 / M1) tests
-  are unchanged.
-- `la_gene` with a single cis SNP and a condition basis no longer fails (curve scale matrix shape).
-- tests/local_ancestry_checks.R: regression check of both, and a null calibration check (LA + ns(age, 3)).
+- Time per SNP no longer grows with the number of covariates. With 401 samples, 92 covariates and a GRM, 4.39 to 0.60 ms
+  with local ancestry and 0.72 to 0.045 ms without.
+- The default kernel needs no eigen-decomposition (5x faster at 2,000 samples, 25x at 4,000).
+- With a GRM, genotypes are transformed once for all genes that share them, and the eigen-decomposition uses LAPACK when R
+  links an optimised BLAS (4-6x faster with OpenBLAS at 2,000-5,000 samples).
+- Peak memory is 3-78% lower on the benchmark workloads.
 
-## Unreleased (round 12: structured default kernel, faster engine, lower memory)
+#### For pipelines that call internals
 
-Step 2 vs round 11, 1 core, median of 3 serial interleaved runs (every run faster): 1.12-2.5x on N <= 1000 and GRM
-kernels (R_real-like GRM + covariates + missing data 1.6x, 30 covariates 2.3x), 5x at N = 2000 and 25x at N = 4000
-with the default kernel; peak RAM -3..-78% (bench/results/r12_final_summary.tsv, bench/EXPERIMENT_LOG.md round 12).
-- Explicit kernels (`sample_kernel`): genes run in position-sorted blocks and each SNP's standardized genotype and
-  interaction columns are rotated once per block (on all cores) instead of once per gene whose cis window holds it
-  (cis windows overlap ~4x at 100 kb and ~26x at 1 Mb on R_real). `options(suez.rotate_once = "auto")` (default)
-  uses it when it avoids >= 2 GFLOP of rotation per doMC worker (its setup is serial: M_eqtl, 200 samples, 8 cores
-  was 5% slower with it); `TRUE` / `FALSE` force it. Block memory: `options(suez.rotate_mem)` (default 2e9 bytes),
-  a hard limit in auto mode; with several doMC workers a block needs >= 16 genes per worker (each block is one
-  round of the workers), or rotate-once is not used. The work saved is counted over the blocks actually formed: when
-  the cap is below one gene's window (N = 1,000 and +-1 Mb windows at a 5e7 cap) each block holds one gene, saves
-  nothing, and auto mode keeps the per-gene path. Imputation and sample columns are built per 256-SNP chunk in
-  C++, and the rotation's per-thread scratch is held 240 contrasts at a time (results bit-identical).
-  1 core: 1.18-1.27x on XL_grm / R_real. Human-cohort shape (bench REAL: 500 x 2, GRM, +-1 Mb windows, ~10x
-  overlap), Linux: 1 core 313 -> 160 s, 8 cores 83 -> 45 s at 2e9 vs 5e7, peak memory ~0.65 -> 2.1-2.4 GB. Data log-likelihoods within 4.5e-13, beta within
-  3.5e-8 (relative to max(|beta|, se)); same output order; works under doMC and doParallel. Not used for the
-  default kernel, local ancestry, Tabix genotypes or `permute`.
-- Missing genotypes are set to the SNP's mean count over its calls (mean dosage, as tensorQTL, FastQTL / QTLtools
-  and GEMMA) instead of a per-gene SVD reconstruction rounded to 0/1/2. **Results change on data with missing
-  calls.** On R_real with 2% of the observed calls masked, the SVD matched the true call 62% of the time against
-  61% for the rounded mean, and its RMSE (0.64) was worse than the mean dosage's (0.58): with 95% of the variance
-  kept it is nearly full rank. Imputed values no longer depend on the gene, and the per-window Gram matrix,
-  eigen-decomposition and reconstruction (45% of R_real's run time on reference BLAS) are gone. `easy_impute`
-  removed (internal).
-- GRM-like kernels: the per-SNP weights over h use K skeleton eigenvalues (interpolative decomposition, exact to
-  1e-13 at every h) instead of one row per eigenvalue (K = 16-27 vs 199-999 rows). 1 core: R_real 1.88x,
-  L_grm / M_grm 1.33x, XL_grm 1.15x; data log-likelihoods within 3e-12, default kernels bit-identical.
-- Default kernel (`sample_kernel = NULL`, same-individual Z Z'): its contrast eigenbasis is built analytically
-  (sparse Haar-like basis, exact eigenvalues) instead of an O(N^3) eigen-decomposition, and U'G uses it sparsely.
-  Data fits equal to 1.2e-10; **bootstrap draws for a given seed change** (different basis inside tied eigenvalues;
-  same distribution, checked by KS tests over several seeds).
-- Fitting engine: Newton steps on fewer, vectorised products, the covariate block solved once per SNP block and
-  grid point and shared by all models and the bootstrap grid, bootstrap reuse of y-free moments. Log-likelihoods
-  within 1.7e-10 of round 11; boundary optima (h = 0 / 1) still evaluated exactly.
-- Memory: genotypes standardised and rotated per 256-column chunk (one 4000-SNP gene at N = 2000: 809 -> 371 MB);
-  explicit kernels decomposed in place in one `.Call` (K + KH + U instead of ~7 N x N copies, arithmetic as R's under
-  any BLAS); dplyr / readr no longer loaded by step 2.
-- `options(suez.threads = n)` (or `SUEZ_THREADS`): opt-in threads over each gene's SNP blocks, identical results at
-  any thread count; ~1/4 of the RAM of the same number of forked workers at 50-75% of their speed. Default 1.
-- An exactly collinear SNP can get a finite estimate where round 11 gave NA (both are within rounding of the
-  degenerate case: round 11 flips the same way under a 2e-15 perturbation of y).
-- `src/Makevars`: links `$(LAPACK_LIBS) $(BLAS_LIBS)` (no `$(FLIBS)`, so source installs work without gfortran).
-- Documentation: README section comparing suez with standard eQTL pipelines (advantages and limitations of
-  each), covariates and `suez.threads` documented, schematic and package description updated.
-- Fix: with a single condition (eQTL-only mode) and no covariates, step 2 crashed on x86 (SIGFPE; forked workers
-  returned no rows) for genes with more than ~50-80 cis-SNPs: `grid_values` multiplied a 0 x 0 triangular block,
-  and Eigen's blocked product divided by the zero depth (Apple silicon does not trap it). Regression test in
-  `tests/model_checks.R` (one condition, repeated and single samples, GRM and default kernels, 100-SNP gene).
-- Benchmark against tensorQTL 1.0.10 (CPU and GPU) on the same simulated data: `bench/tensorqtl/`, report
-  `doc/suez_vs_tensorqtl.html`, linked from the README.
-- Varying-coefficient (smooth) condition effects: `anno$condition` may be a numeric basis matrix, e.g.
-  `splines::ns(age, df = 3)`. The condition trajectory mu(age) and the genotype effect beta(age) are then both
-  smooth in age, and `p_interact` is the joint LRT of all genotype x basis terms (`df_interact` = number of
-  columns). A one-column matrix gives the same results as the numeric vector. Test in `tests/model_checks.R`.
-- `curve_at` argument: returns the fitted curves at chosen condition values, `beta_curve_*` / `se_beta_curve_*`
-  (genotype effect beta(condition), interaction model) and `mu_curve_*` / `se_mu_curve_*` (expression trajectory
-  of the no-genotype model), with GLS SEs from the full covariance of the terms (the engine now returns it on
-  request). Checked against an independent GLS fit in `tests/model_checks.R`.
-- Local-ancestry mode with several condition columns: per-ancestry `p_interact_*` is now reported as a joint Wald F
-  test (it was only reported for one column), and `curve_at` gives per-ancestry `beta_curve_<ancestry>_*` and
-  `mu_curve_*`. Checks in `tests/local_ancestry_checks.R` (spline condition, exact likelihoods; curves equal the
-  one-column Wald terms; mu equal to standard mode's).
-- Documentation site in `doc/`: `index.html` (overview), `usage.html` (every study design, inference and scaling,
-  with code), `performance.html` (suez vs tensorQTL speed, calibration and power; speed-up since 0.4) and
-  `age_varying_eqtl.html` (spline vs linear age x genotype models, simulated by `bench/age_varying/sim_age.R`).
-  Built by `python3 doc/src/build.py` from page fragments, benchmark result files and `doc/src/examples.R`, whose
-  examples all run (`Rscript doc/src/examples.R`). Each usage scenario has figures of what is measured and what
-  suez reports (expression by genotype and condition, regional p-values, fitted curves, kernels, per-ancestry effects,
-  gene-level calls, QQ plots), drawn from the examples' own results (`Rscript doc/src/usage_data.R`).
+- `suez_fit_gene` has an eighth argument, `cov`. With TRUE it returns `gx`, the per-allele effects of G and G x C_1..C_q
+  and their covariance, NA where they are not unique. A `UX0` without columns is accepted.
+- `la_gene` has new last arguments `eig` and `y`, needed only for `curve_at` with a projected basis.
 
-## Round 11: BLAS/LAPACK and large-N review
+#### Package, tests and documentation
 
-- `kernel_contrast_eigen` picks its eigen solver from the BLAS/LAPACK R links to (`options(suez.eigen_solver =
-  "auto" | "eigen" | "lapack")`): 0.5 always used Eigen's solver, measured only against R's reference LAPACK
-  (where it is 2x faster). With OpenBLAS, LAPACK is 4.4x faster at N = 2000 and 6.6x at N = 5000 (one thread;
-  38 -> 6 s). Data fits identical; **bootstrap draws for a given seed change** where LAPACK is now used.
-- `suez_fit_gene` / `suez_fit_models` rotate all SNPs of a gene at once (256-column chunks) instead of per
-  moment block: at large N the blocks are 16 SNPs wide and each re-read the N x N-1 eigenvector matrix (200 MB at
-  N = 5000), which made 0.5 slower than 0.3 there. Same results to rounding (<= 3e-11).
-- Non-finite genotype or term values are refused in C++ (they broke `std::sort`'s ordering: undefined
-  behaviour, a possible crash with GCC's libstdc++). `map_interaction_qtl` already imputes; direct callers of
-  `suez_fit_gene` (e.g. eqtl_smk) are protected now.
-- `bench/linux/run_checks.sh`: build + tests (also with libstdc++ assertions) + eigen and fit timings vs 0.3/0.5.
+- Removed unused code (`quantile_normalize_cols`, the matrix method of the internal `get_cis_geno`, `easy_impute`,
+  `src/Modules.cpp`, `inst/include`) and the unused import of rstantools. R >= 3.6.0 is required.
+- `tests/projection_checks.R` and `tests/input_checks.R` are new. The other test files cover the changes above.
+- Documentation site in `doc/`, with a comparison against tensorQTL. Finished benchmark experiments and build products were
+  removed from `bench/`.
 
 ## 0.5
 
@@ -202,7 +121,7 @@ along a slightly different path (~1e-4 relative in `cov_suez`).
 
 - New tests: likelihoods invariant to the kernel scale (x1e6, x1e-6), and an absent third ancestry gives the
   two-ancestry estimates.
-- `bench/`: simulated workloads, benchmark harness, specialist prototypes, experiment log and results
+- `bench/`: simulated workloads, benchmark harness, specialist reports, experiment log and results
   (`bench/REPORT.md`).
 
 ## 0.4

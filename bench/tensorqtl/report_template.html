@@ -90,17 +90,18 @@ genotypes and the same ±100 kb cis windows.</p>
 
 <h2>Summary</h2>
 <ul>
-  <li><b>With the default (repeated-individual) kernel, suez is as fast as tensorQTL per core and faster on all
-    8 cores.</b> One suez core was within 0.6-2.3x of the fastest tensorQTL run on every size from 200 to
-    4,000 samples. On 8 cores suez was 1.4-5.7x faster, because tensorQTL maps one gene at a time and
-    gains little from threads or the GPU when cis windows hold only ~100-250 SNPs.</li>
-  <li><b>With a dense kernel (GRM, or a learned covariance), suez slows with N</b>: still 1.7x faster than
-    tensorQTL at N = 400 on 8 cores, but 2-4x slower at N = 1,000-2,000 (9-16x on one core). Step 1 (<code>learn_covariance</code>) adds 4-46 s at
-    N = 200-600. tensorQTL is also about 2x faster for eQTL-only mapping (no condition).</li>
+  <li><b>With the default (repeated-individual) kernel, suez on 8 cores ranged from about as fast to 2.4x faster than
+    the fastest tensorQTL run</b> on repeated-measures data, from 200 to 4,000 samples. One suez core took 1.3-4.3x as
+    long as the fastest tensorQTL run. tensorQTL maps one gene at a time and gains little from threads or the GPU when cis
+    windows hold only ~100-250 SNPs.</li>
+  <li><b>With a dense kernel (GRM, or a learned covariance), suez slows with N</b>: about equal to tensorQTL at N = 400
+    on 8 cores, and 2.4-5.5x slower at N = 1,000-2,000 (6-11x on one core). Step 1 (<code>learn_covariance</code>) adds
+    6.5-74.5 s at N = 200-600. tensorQTL is also faster for eQTL-only mapping with one sample per individual (1.5x than
+    8 suez cores).</li>
   <li><b>The GPU pays off for permutations and large N, not for nominal scans of small windows.</b> For nominal
-    mapping the GPU was slower than one CPU thread up to N = 400 (per-gene transfers dominate) and about 2x
-    faster at N = 1,000-4,000. For <code>map_cis</code> it was 2-9x faster. On the CPU, 8 threads were slower than
-    1 thread up to N = 400 (up to 10x, on M_fac3) and about 1.7x faster at N ≥ 1,000.</li>
+    mapping the GPU was no faster than one CPU thread at N = 200-400 (per-gene transfers dominate) and 1.6-2.7x
+    faster at N = 1,000-4,000. For <code>map_cis</code> it was 1.5-8.2x faster. On the CPU, 8 threads were slower than
+    1 thread up to N = 600 and only 1.06-1.15x faster at N ≥ 1,000.</li>
   <li><b>tensorQTL on all samples of a repeated-measures design is miscalibrated.</b> Treating the two samples
     of an individual as independent inflates the eQTL test (λ 1.12-1.46, up to 2x the nominal false-positive
     rate). It also makes the response test conservative for a within-individual condition (λ 0.24-0.89), which
@@ -121,6 +122,7 @@ genes have a causal SNP, half an eQTL (0.4 SD per allele) and half a response eQ
 higher condition levels). Genotypes have AR(1) LD (ρ = 0.8) within each gene. G is a larger scan (4,000 genes,
 ~1M tests); NULLR has no cis effects at all and a strong individual effect, for calibration.</p>
 <h3>What each tool runs</h3>
+<p>suez was a development version between 0.5 and 0.6, before the F reference and the projection of covariates.</p>
 <ul>
   <li><b>suez</b> (<code>map_interaction_qtl</code>, <code>normalization_approach = "qq"</code>, cisdist 100 kb,
     no bootstrap unless stated): genotype and genotype x condition likelihood-ratio tests in the mixed model, for
@@ -137,6 +139,8 @@ higher condition levels). Genotypes have AR(1) LD (ρ = 0.8) within each gene. G
   <li>The PCs are computed from expression after regressing out the condition, so they capture the 5 simulated
     latent factors. Neither tool gets a MAF filter beyond suez's built-in rule (≥ 5 ALT alleles), so the test
     counts match to within 0.4%.</li>
+  <li>With several interaction terms tensorQTL 1.0.10 raises <code>KeyError: 'pval_i'</code> while summarising the top
+    association per gene, after the per-pair files are written. The runner catches that error and uses those files.</li>
   <li>Hardware: CPU runs are pinned to 1 BLAS thread. "suez 8 cores" is 8 forked doMC workers; "tensorQTL CPU
     8 threads" is <code>torch.set_num_threads(8)</code>. Speed numbers are the median of 3 interleaved
     repetitions.</li>
@@ -189,22 +193,6 @@ changes the ranking (they remove the latent factors). tensorQTL's GPU and CPU re
 
 <h3>suez step 1</h3>
 {{STEP1_TABLE}}
-
-<h2>Issues found along the way</h2>
-<ul>
-  <li><b>suez crashed with one condition on x86.</b> In eQTL-only mode (a single <code>condition</code>, no
-    covariates) the null model has no fixed columns, and <code>grid_values</code> multiplied a 0 x 0 triangular
-    matrix by a 0 x S block. For more than ~50-80 SNPs per gene Eigen's blocked product divided by the zero
-    depth: SIGFPE on 1 core, and silently 0 results with forked workers. (Apple silicon does not trap integer
-    division, which is probably why the macOS benchmarks passed.) Fixed in <code>src/lmm.cpp</code>, with a
-    regression test in <code>tests/model_checks.R</code>; the M_eqtl results here use the fixed build.</li>
-  <li><b>tensorQTL 1.0.10 with several interaction terms</b> raises <code>KeyError: 'pval_i'</code> while
-    summarising the top association per gene, after the per-pair files are written. The runner catches that one
-    error and uses the per-pair files.</li>
-  <li><b>WSL2's wall clock jumps</b> (backwards and forwards by tens of seconds), which corrupts timings based on
-    it, including R's <code>proc.time()</code> elapsed. suez is timed with <code>/proc/uptime</code> and tensorQTL
-    with <code>time.perf_counter()</code>, both monotonic.</li>
-</ul>
 
 <h2>Reproduce</h2>
 <p>From the repository root, with <a href="https://pixi.sh">pixi</a> installed (it builds R 4.4 and Python 3.11

@@ -31,7 +31,7 @@ lrt_p = function(l1, l0, df, n, p1) {
 # decomposition (eigen_solver()) is Eigen's (src/lmm.cpp), 2x faster than R's
 # reference LAPACK at N = 1000-2000, or LAPACK through eigen() when R links an
 # optimised BLAS/LAPACK: with OpenBLAS (1 thread) 4x faster than Eigen's at
-# N = 2000 and 6.6x at N = 5000 (bench/proto/round11). Inside tied eigenvalues
+# N = 2000 and 6.6x at N = 5000. Inside tied eigenvalues
 # the two give different bases: data fits are identical, bootstrap draws for a
 # given seed differ (same distribution).
 kernel_contrast_eigen = function(K) {
@@ -93,8 +93,7 @@ check_identifiable = function(eig, X0, need = 1) {
   invisible(m - r)
 }
 
-# Centre and scale columns (the likelihood is invariant; L-BFGS stops short on
-# raw-scale columns such as age).
+# Centre and scale columns (the likelihood is invariant; keeps moments and rank tolerances on one scale).
 standardize_cols = function(M) {
   if (ncol(M)) {
     M = scale(M)
@@ -110,12 +109,12 @@ standardize_cols = function(M) {
 #' and the variance components are REML with respect to `X0`. [map_interaction_qtl] does this by default; the function
 #' is exported for pipelines that call the per-gene fits themselves, once per design.
 #'
-#' @param K [samples x samples] kernel, positive semi-definite.
-#' @param X0 Null design: numeric [samples x p] matrix (condition terms and covariates), or NULL. Columns are centred
+#' @param K Kernel (samples x samples), positive semi-definite.
+#' @param X0 Null design: numeric matrix (samples x p) (condition terms and covariates), or NULL. Columns are centred
 #'   and scaled, constant ones (an intercept) dropped; collinear columns are allowed.
 #' @param curve_cols Number of leading non-constant columns of `X0` (the condition terms) whose effects in the
 #'   no-genotype model are wanted (`mu_curve_*`); 0 for none.
-#' @return list: `vectors` [samples x (samples - 1 - rank)] and `values` (decreasing); `rank`, the rank of the
+#' @return list: `vectors` (samples x (samples - 1 - rank)) and `values` (decreasing); `rank`, the rank of the
 #'   centred `X0`; `singular`, whether `K` has null directions among all contrasts; `curve`, used for `mu_curve_*`.
 #' @export
 kernel_eigen = function(K, X0 = NULL, curve_cols = 0) {

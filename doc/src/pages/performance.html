@@ -13,7 +13,7 @@
   <section class="stack">
     <div class="eyebrow">suez vs tensorQTL</div>
     <h2 id="speed">Wall time on the same data</h2>
-    <p class="dim prose">Each row is one simulated dataset, from 200 to 4,000 samples, timed end to end (best of 3 interleaved runs). suez runs without the bootstrap here, as tensorQTL has none. tensorQTL's CPU time is the faster of 1 and 8 threads.</p>
+    <p class="dim prose">Each row is one simulated dataset, from 200 to 4,000 samples, timed end to end (median of 3 interleaved runs). suez runs without the bootstrap here, as tensorQTL has none. tensorQTL's CPU time is the faster of 1 and 8 threads.</p>
     <div class="legend">
       <span><i class="sw dot" style="background:var(--suez)"></i>suez, 8 CPU cores</span>
       <span><i class="sw dot" style="background:var(--tq)"></i>tensorQTL, CPU</span>
@@ -47,7 +47,7 @@
   <section class="stack">
     <div class="eyebrow">Engine history</div>
     <h2 id="history">Faster than suez 0.4</h2>
-    <p class="dim prose">Step 2 on one core, the same workloads, suez 0.4 against the current engine (round 12 of the optimization log). Bars show the speed-up on a log scale.</p>
+    <p class="dim prose">Step 2 on one core, the same workloads, suez 0.4 against a development version between 0.5 and 0.6. Bars show the speed-up on a log scale.</p>
     <div id="hist-chart"></div>
     <div class="table-wrap"><table id="hist-table"></table></div>
     <p class="small prose">The 0.4 and current timings come from two benchmark sessions on the same Apple M5 (R's reference BLAS); the speed-up multiplies the 0.4 → 0.5 and round-11 → round-12 comparisons, each measured with interleaved runs. Sources: <code>bench/results/final_summary.tsv</code>, <code>bench/results/r12_final_summary.tsv</code>, <code>bench/EXPERIMENT_LOG.md</code>.</p>
@@ -80,7 +80,7 @@
       <h3>When tensorQTL is the better tool</h3>
       <ul>
         <li><b>One sample per unrelated individual</b>: a linear regression is calibrated and very fast.</li>
-        <li><b>Dense GRM kernels at 1,000+ samples</b>, where suez was 2 to 4 times slower.</li>
+        <li><b>Dense GRM kernels at 1,000+ samples</b>, where suez was 2.4 to 5.5 times slower.</li>
         <li><b>trans scans and many permutations</b>: suez maps cis only.</li>
         <li><b>Mature downstream tooling</b>: gene-level permutation p-values, conditional signals, fine-mapping inputs.</li>
       </ul>
@@ -105,10 +105,10 @@ const tqCal = P.calib.filter(r => r.key === "tq_sample5").map(r => r.lambda_p_ge
 const hist = P.history.filter(r => r.step === "step2").map(r => r.v04 / r.now);
 const stat = (lab, val, note) => `<div class="stat"><span class="lab">${lab}</span><span class="val">${val}</span><span class="note">${note}</span></div>`;
 document.getElementById("stats").innerHTML =
-  stat("Faster than the fastest tensorQTL run", `${Math.min(...f8).toFixed(1)}–${Math.max(...f8).toFixed(1)}×`, "suez on 8 cores, default kernel, 200 to 4,000 samples") +
-  stat("Time relative to tensorQTL, dense GRM", `${(Math.min(...grm.map(r => r.ratio8))).toFixed(1)}–${(Math.max(...grm.map(r => r.ratio8))).toFixed(1)}×`, "Slower from 1,000 samples: a dense kernel costs O(N²) per SNP") +
-  stat("Null λ", `${Math.min(...suezCal).toFixed(2)}–${Math.max(...suezCal).toFixed(2)}`, `suez, all tests. tensorQTL on all samples: eQTL λ up to ${Math.max(...tqCal).toFixed(2)}`) +
-  stat("Since suez 0.4", `${Math.round(Math.min(...hist))}–${Math.round(Math.max(...hist))}×`, "Step 2 speed-up on one core");
+  stat("Speed relative to the fastest tensorQTL run", `${Math.min(...f8).toFixed(1)} to ${Math.max(...f8).toFixed(1)}×`, "suez on 8 cores, default kernel, 200 to 4,000 samples") +
+  stat("Time relative to tensorQTL, dense GRM", `${(Math.min(...grm.map(r => r.ratio8))).toFixed(1)} to ${(Math.max(...grm.map(r => r.ratio8))).toFixed(1)}×`, "Slower from 1,000 samples: a dense kernel costs O(N²) per SNP") +
+  stat("Null λ", `${Math.min(...suezCal).toFixed(2)} to ${Math.max(...suezCal).toFixed(2)}`, `suez, all tests. tensorQTL on all samples: eQTL λ up to ${Math.max(...tqCal).toFixed(2)}`) +
+  stat("Since suez 0.4", `${Math.round(Math.min(...hist))} to ${Math.round(Math.max(...hist))}×`, "Step 2 speed-up on one core");
 
 // speed dot plot, log seconds
 (function () {
@@ -135,7 +135,7 @@ document.getElementById("speed-note").textContent = `Hardware: ${P.env.cpu}, ${P
   for (const r of P.speed) {
     const best = Math.min(tqBest(r), r.tensorqtl_gpu), ratio = r.suez_8cores / best;
     h += `<tr><td>${r.desc}</td><td>${r.N.toLocaleString()}</td><td>${r.tests.toLocaleString()}</td><td>${secs(r.suez_1core)}</td><td>${secs(r.suez_8cores)}</td>` +
-      `<td>${typeof r.boot === "number" ? secs(r.boot) : "–"}</td><td>${secs(tqBest(r))}</td><td>${secs(r.tensorqtl_gpu)}</td>` +
+      `<td>${typeof r.boot === "number" ? secs(r.boot) : "-"}</td><td>${secs(tqBest(r))}</td><td>${secs(r.tensorqtl_gpu)}</td>` +
       `<td class="${ratio < 1 ? "win" : "bad"}">${ratio < 1 ? (1 / ratio).toFixed(1) + "× faster" : ratio.toFixed(1) + "× slower"}</td></tr>`;
   }
   document.getElementById("speed-table").innerHTML = h + "</tbody>";
@@ -169,7 +169,7 @@ strip("cal-geno", "lambda_p_geno"); strip("cal-int", "lambda_p_interact");
   let h = `<thead><tr><th>Method</th>${ds.map(d => `<th>${d}<br>eQTL</th><th><br>response</th>`).join("")}</tr></thead><tbody>`;
   for (const [key, name] of METHODS) {
     const cells = ds.map(d => ["p_geno", "p_interact"].map(t => { const r = P.power.find(x => x.dataset === d && x.key === key && x.test === t);
-      return `<td>${r ? pct(r.power_calibrated) : "–"}</td>`; }).join("")).join("");
+      return `<td>${r ? pct(r.power_calibrated) : "-"}</td>`; }).join("")).join("");
     h += `<tr><td>${name}</td>${cells}</tr>`;
   }
   document.getElementById("power-table").innerHTML = h + "</tbody>";
@@ -191,7 +191,7 @@ strip("cal-geno", "lambda_p_geno"); strip("cal-int", "lambda_p_interact");
     hover(hit, `<div class="t">${r.dataset}</div>suez 0.4: ${secs(r.v04)}<br>now: ${secs(r.now)}<br>peak RAM ${Math.round(r.rss04)} → ${Math.round(r.rss_now)} MB`);
   });
   const all = P.history;
-  let h = `<thead><tr><th>Workload</th><th>Step</th><th>suez 0.4</th><th>0.5</th><th>Now</th><th>Speed-up</th><th>Peak RAM 0.4</th><th>Now</th></tr></thead><tbody>`;
+  let h = `<thead><tr><th>Workload</th><th>Step</th><th>suez 0.4</th><th>0.5</th><th>0.6 dev</th><th>Speed-up</th><th>Peak RAM 0.4</th><th>0.6 dev</th></tr></thead><tbody>`;
   for (const r of all) h += `<tr><td>${r.dataset}</td><td>${r.step === "step1" ? "1" : "2"}</td><td>${secs(r.v04)}</td><td>${secs(r.v05)}</td><td>${secs(r.now)}</td><td class="win">${(r.v04 / r.now).toFixed(1)}×</td><td>${Math.round(r.rss04)} MB</td><td>${Math.round(r.rss_now)} MB</td></tr>`;
   document.getElementById("hist-table").innerHTML = h + "</tbody>";
 })();
@@ -203,7 +203,7 @@ strip("cal-geno", "lambda_p_geno"); strip("cal-int", "lambda_p_interact");
   for (const d of ds) {
     const w = c => (P.cores.find(r => r.dataset === d && r.cores === c) || {}).wall;
     const r8 = P.cores.find(r => r.dataset === d && r.cores === 8);
-    h += `<tr><td>${d}</td>${cs.map(c => `<td>${w(c) ? secs(w(c)) : "–"}</td>`).join("")}<td>${(w(1) / w(8)).toFixed(1)}×</td><td>${Math.round(r8.tree_rss)} MB</td></tr>`;
+    h += `<tr><td>${d}</td>${cs.map(c => `<td>${w(c) ? secs(w(c)) : "-"}</td>`).join("")}<td>${(w(1) / w(8)).toFixed(1)}×</td><td>${Math.round(r8.tree_rss)} MB</td></tr>`;
   }
   document.getElementById("cores-table").innerHTML = h + "</tbody>";
 })();

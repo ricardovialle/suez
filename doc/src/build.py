@@ -84,7 +84,8 @@ def data_perf():
                      "now": r["wall_c4"], "rss04": b["maxrss_mb_base"], "rss_now": r["rss_c4"]})
     cores = [{"dataset": r["dataset"], "cores": int(r["cores"]), "wall": r["wall_c4"], "tree_rss": r["tree_rss_c4"]}
              for r in r12 if r["step"] == "step2" and r["dataset"] in ("M", "M_dense", "XL_grm", "R_real")]
-    return {"speed": tsv(tq + "speed_wide.tsv"), "calib": tsv(tq + "calibration.tsv"), "power": tsv(tq + "power.tsv"),
+    speed = [r for r in tsv(tq + "speed_wide.tsv") if r["tensorqtl_gpu"] != ""]   # REAL was not run with every tool
+    return {"speed": speed, "calib": tsv(tq + "calibration.tsv"), "power": tsv(tq + "power.tsv"),
             "perm": tsv(tq + "permutations.tsv"), "env": env, "history": hist, "cores": cores,
             "r12_scaling": [r for r in r12 if r["cores"] == 1 and r["step"] == "step2"]}
 

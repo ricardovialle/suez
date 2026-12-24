@@ -1,7 +1,7 @@
 #' Function to learn covariance structure across samples using latent factors
 #'
-#' @param input [genes x samples] Normalized (e.g. quantile normalized) matrix of log2 gene expression
-#' @param anno [samples x 2] data.frame with `individual` and `condition` columns. `condition` may be a factor/character (one effect per level) or numeric (one slope), or a numeric basis matrix such as `splines::ns(age, df = 3)` (one effect per column). If a kinship matrix is provided the row and column names must correspond to the values used in the `individual` column.
+#' @param input Normalized (e.g. quantile normalized) matrix (genes x samples) of log2 gene expression, without NA
+#' @param anno data.frame, one row per sample, without NA, with `individual` and `condition` columns. `condition` may be a factor/character (one effect per level) or numeric (one slope), or a numeric basis matrix such as `splines::ns(age, df = 3)` (one effect per column). If a kinship matrix is provided the row and column names must correspond to the values used in the `individual` column.
 #' @param P Number of latent factors to model. suez can prune out unnecessary factors (in principle).
 #' @param kinship_matrix Representing relatedness between individuals. Optional.
 #' @param same_ind_initial_weight Initialization.
@@ -15,7 +15,9 @@
 #' variance along X) as N-dimensional data. A same-condition kernel lies in the span of X, so it has no
 #' variance left to model and is not a component.
 #'
-#' @return list: `cov_suez` [samples x samples], the latent-factor, same-individual and kinship parts
+#' The optimizer starts from random latent factors: call `set.seed()` first for a reproducible fit.
+#'
+#' @return list: `cov_suez` (samples x samples), the latent-factor, same-individual and kinship parts
 #' of the covariance (no isotropic noise: pass it as `sample_kernel` to [map_interaction_qtl]), and
 #' `optimized_fit`, the rstan::optimizing result (factors `x_adjustable` are in the contrast basis).
 #' @importFrom stats model.matrix
@@ -26,8 +28,11 @@ learn_covariance = function(input, anno, kinship_matrix=NULL, P=20, same_ind_ini
 
   self_outer=function(g) outer(g,g)
 
-  condition = if (is.numeric(anno$condition)) anno$condition else as.factor(anno$condition)
-  X = model.matrix( ~ condition)
+  if (ncol(input) != nrow(anno)) stop("input has ", ncol(input), " samples (columns) but anno has ", nrow(anno), " rows.", call. = FALSE)
+  if (anyNA(input) || anyNA(anno$condition) || anyNA(anno$individual)) stop("input and anno must not contain NA.", call. = FALSE)
+  ind = as.character(anno$individual)
+  condition = if (is.numeric(anno$condition)) anno$condition else droplevels(as.factor(anno$condition))
+  X = if (is.factor(condition) && nlevels(condition) == 1) matrix(1, nrow(anno), 1) else model.matrix( ~ condition)
   q = qr(X)
   # orthonormal basis of the contrasts orthogonal to the condition design
   Q = qr.Q(q, complete = TRUE)[, -seq_len(q$rank), drop = FALSE]
@@ -35,12 +40,13 @@ learn_covariance = function(input, anno, kinship_matrix=NULL, P=20, same_ind_ini
   rotate = function(K) crossprod(Q, K %*% Q)
 
   svd_ge=svd(resi)
+  if (P < 1 || P > ncol(svd_ge$v))
+    stop("P must be between 1 and ", ncol(svd_ge$v), " (the genes, or the samples less the condition effects).", call. = FALSE)
 
-  # Latent factors initialized using SVD
   x_adjustable=foreach(p=1:P) %do% { svd_ge$v[,p] }
   sinit=svd_ge$d^2 / nrow(input)
 
-  same_ind=outer(anno$individual, anno$individual, "==") * 1
+  same_ind=outer(ind, ind, "==") * 1
 
   variance_components=list( isotropic_noise=diag(ncol(resi)),
                            same_ind=rotate(same_ind))
@@ -49,7 +55,7 @@ learn_covariance = function(input, anno, kinship_matrix=NULL, P=20, same_ind_ini
   variance_component_weights=c( mean(rr^2), same_ind_initial_weight )
 
   if (!is.null(kinship_matrix)) {
-    kin = kinship_matrix[ anno$individual, anno$individual ]
+    kin = kinship_matrix[ ind, ind ]
     variance_components$kinship_matrix=rotate(kin)
     variance_component_weights=c(variance_component_weights, kinship_matrix_initial_weight)
   }
@@ -61,7 +67,7 @@ learn_covariance = function(input, anno, kinship_matrix=NULL, P=20, same_ind_ini
            x=variance_components,
            P_adjustable=length(x_adjustable))
 
-  init=list( s_adjustable=sinit[1:P], s=variance_component_weights, x_adjustable=x_adjustable )
+  init=list( s_adjustable=array(sinit[1:P], P), s=variance_component_weights, x_adjustable=x_adjustable )
 
   optimized_fit=rstan::optimizing(stanmodels$suez_step_1,
                            data=dat,

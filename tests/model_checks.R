@@ -317,7 +317,7 @@ check("one sample per individual: p_geno, p_interact = lm F tests", nrow(r5) == 
 
 # 6. gx of suez_fit_gene (last argument TRUE): per SNP, columns 1..k1 = effects of G, G x C_1..C_q (k1 = 1 + q), then
 #    their k1 x k1 covariance. Each G x C_j effect and SE equals a refit with g and the other G x C columns in the null
-#    design and G x C_j as the tested column (eqtl_smk's former loop); `res` does not depend on the argument
+#    design and G x C_j as the tested column; `res` does not depend on the argument
 fg = function(UX0, G, C, cov = FALSE) .Call(suez:::suez_fit_gene, e1$vectors, e1$values, Uy6, UX0, G, C, FALSE, cov)
 set.seed(66)
 G6 = t(matrix(rbinom(300 * nd, 2, 0.3), 300, dimnames = list(NULL, inds))[, ind]) * 1.0

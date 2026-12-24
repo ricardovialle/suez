@@ -31,5 +31,17 @@ for (case in c("factor", "continuous")) {
   check(paste(case, "condition: cov_suez is a PSD samples x samples matrix"),
         all(dim(fit$cov_suez) == 80) && min(eigen(fit$cov_suez, TRUE, TRUE)$values) > -1e-8)
 }
+# one factor; factor or integer ids index the kinship matrix by name; clear errors
+d = simulate(factor(rep(c("ctl", "stim"), 40)), ind); an = data.frame(individual = ind, condition = rep(c("ctl", "stim"), 40))
+lc = function(...) { set.seed(1); learn_covariance(d$y, ...)$cov_suez }
+check("P = 1 works", identical(dim(lc(an, P = 1)), c(80L, 80L)))
+ids = unique(ind); kin = diag(40); kin[1, 2] = kin[2, 1] = 0.5; dimnames(kin) = list(ids, ids); o = 40:1
+an2 = an; an2$individual = factor(ind, levels = rev(ids))
+check("kinship matched by name for a factor individual", identical(lc(an, kin, P = 1), lc(an2, kin, P = 1)))
+an1 = an; an1$condition = "a"
+check("a single character condition is accepted", all(is.finite(lc(an1, P = 1))))
+err = function(expr) tryCatch({ expr; "" }, error = conditionMessage)
+check("clear errors: P too large, NA in the condition", grepl("P must be", err(lc(an, P = 500))) &&
+      grepl("NA", err(lc(transform(an, condition = replace(condition, 1, NA))))))
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")

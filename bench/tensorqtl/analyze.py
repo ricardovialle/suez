@@ -117,7 +117,7 @@ env = dict(
     cpu=sh("lscpu | grep -m1 'Model name' | sed 's/.*: *//'"), cores=sh('nproc'),
     ram=sh("free -g | awk '/Mem:/{print $2}'") + ' GB',
     gpu=sh("nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader"),
-    os=sh("grep PRETTY_NAME /etc/os-release | cut -d'\"' -f2") + ' (WSL2, kernel ' + sh('uname -r') + ')',
+    os=sh("grep PRETTY_NAME /etc/os-release | cut -d'\"' -f2") + ' (kernel ' + sh('uname -r') + ')',
     suez=sh("git rev-parse --short HEAD") + ' (' + sh("grep ^Version DESCRIPTION | cut -d' ' -f2") + ')',
     r=sh("pixi run --manifest-path bench/tensorqtl/pixi.toml -e r Rscript -e 'cat(R.version.string, basename(La_library()))' 2>/dev/null"),
     tq=sh("pixi run --manifest-path bench/tensorqtl/pixi.toml -e py python -c \"import importlib.metadata as m, torch; print('tensorQTL', m.version('tensorqtl'), '/ PyTorch', torch.__version__, '/ CUDA', torch.version.cuda)\" 2>/dev/null | tail -1"),

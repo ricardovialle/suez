@@ -101,7 +101,7 @@ print_validation = function(v) {
   cat("ranking (sig counts a/b/both; eGenes = Bonferroni within gene + BH 5% across genes, a/b/both):\n")
   print(v$ranking, row.names = FALSE)
   if (!is.null(v$power_a)) { cat("power/FDR a:\n"); print(v$power_a, row.names = FALSE); cat("power/FDR b:\n"); print(v$power_b, row.names = FALSE) }
-  cat("VERDICT:", if (v$equivalent) "EQUIVALENT within CONTEXT.md tolerances" else "NOT equivalent (see na_mismatch / n_over_tol)", "\n")
+  cat("VERDICT:", if (v$equivalent) "EQUIVALENT within tolerances" else "NOT equivalent (see na_mismatch / n_over_tol)", "\n")
 }
 
 # gene-level power and FDR (eGenes at BH 5%; nominal lead p < 1e-5) against sim.R's truth: every causal gene

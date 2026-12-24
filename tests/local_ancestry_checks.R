@@ -177,8 +177,8 @@ check("read_tractor reads Tractor files", identical(names(rt$dosage), c("AFR", "
         identical(rt$snploc$snpid, c("chr22:1001:A:G", "rs2", "rs3", "chr22:1004:A:G", "rs5")))
 unlink(td, recursive = TRUE)
 
-# 4. spline condition with an ancestry carried by one individual and an ancestry-specific allele on two (PARDoS chr22:
-#    one EAS haplotype in 574 donors gave LA_EAS x basis columns equal to LA_EAS, kept by the C++ pivot tolerance after
+# 4. spline condition with an ancestry carried by one individual and an ancestry-specific allele on two (one
+#    haplotype of an ancestry in 574 donors gave LA x basis columns equal to LA, kept by the C++ pivot tolerance after
 #    rounding, and joint p_interact = 0 for SNPs without effect). Redundant x C columns are left out per SNP: the
 #    likelihoods equal the exact ML, the LRT df counts only estimable G x C terms, and curves are NA where they are not.
 set.seed(31)

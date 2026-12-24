@@ -24,7 +24,7 @@ P -e r R CMD INSTALL --no-docs --library=bench/lib/cur . > bench/lib/install.log
 tail -1 bench/lib/install.log
 
 step "package tests"
-for t in model_checks local_ancestry_checks learn_covariance_checks; do
+for f in tests/*.R; do t=$(basename "$f" .R)
   R_LIBS=bench/lib/cur P -e r Rscript tests/$t.R > bench/lib/test_$t.log 2>&1 ||
     { grep -E '^FAIL|Error' bench/lib/test_$t.log; echo "tests failed (bench/lib/test_$t.log)"; exit 1; }
   echo "$t: $(grep -c '^PASS' bench/lib/test_$t.log) checks passed"

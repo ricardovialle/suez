@@ -226,7 +226,7 @@ res_pooled = map_interaction_qtl(logcpm_a, la$dosage$AFR + la$dosage$EUR, genelo
 stopifnot(nrow(res_pooled) > 0)
 
 ## @ex scaling
-library(doMC); registerDoMC(8)                 # 8 forked workers (doParallel on Windows)
+library(doMC); registerDoMC(8)                 # 8 forked workers
 options(suez.threads = 2)                      # and 2 threads per gene: 16 CPUs in all
 set.seed(1)                                    # same results on any number of workers or threads
 res_par = map_interaction_qtl(logcpm, dosage, geneloc, snploc, anno, sample_kernel = step1$cov_suez,

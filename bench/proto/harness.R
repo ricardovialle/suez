@@ -25,7 +25,7 @@ prepare = function(dsn, n_genes = Inf, boot = TRUE) {
     gl = d$geneloc[d$geneloc$geneid == genes[i], ]
     sel = d$snploc$chr == gl$chr & d$snploc$pos > gl$left - 1e5 & d$snploc$pos < gl$right + 1e5
     g = d$genotype[as.character(d$snploc$snpid[sel]), , drop = FALSE]
-    g = if (anyNA(g)) suez:::easy_impute(g) else { storage.mode(g) = "integer"; g }
+    g = if (anyNA(g)) suez:::impute_mean(g) else { storage.mode(g) = "integer"; g }
     G = t(g[, anno$individual, drop = FALSE]); storage.mode(G) = "double"
     G = G[, rowSums(g) >= 5 & apply(G, 2, sd) > 0, drop = FALSE]
     list(gene = genes[i], seed = seeds[i], Uy = drop(crossprod(eig$vectors, input[genes[i], ])), G = G)
@@ -33,7 +33,7 @@ prepare = function(dsn, n_genes = Inf, boot = TRUE) {
   list(U = eig$vectors, lambda = eig$values, UX0 = crossprod(eig$vectors, X0), C = C, boot = boot, genes = per)
 }
 
-baseline_fit = function(U, lambda, Uy, UX0, G, C, boot) .Call("suez_fit_gene", U, lambda, Uy, UX0, G, C, boot, PACKAGE = "suez")
+baseline_fit = function(U, lambda, Uy, UX0, G, C, boot) do.call(.Call, c(list("suez_fit_gene", U, lambda, Uy, UX0, G, C, boot), if (getNativeSymbolInfo("suez_fit_gene", "suez")$numParameters == 8L) list(FALSE), PACKAGE = "suez"))   # 8th argument (cov) since 0.6
 
 run_impl = function(fun, P, reps = 1) {
   times = numeric(reps)

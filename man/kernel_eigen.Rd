@@ -7,16 +7,16 @@
 kernel_eigen(K, X0 = NULL, curve_cols = 0)
 }
 \arguments{
-\item{K}{[samples x samples] kernel, positive semi-definite.}
+\item{K}{Kernel (samples x samples), positive semi-definite.}
 
-\item{X0}{Null design: numeric [samples x p] matrix (condition terms and covariates), or NULL. Columns are centred
+\item{X0}{Null design: numeric matrix (samples x p) (condition terms and covariates), or NULL. Columns are centred
 and scaled, constant ones (an intercept) dropped; collinear columns are allowed.}
 
 \item{curve_cols}{Number of leading non-constant columns of \code{X0} (the condition terms) whose effects in the
 no-genotype model are wanted (\verb{mu_curve_*}); 0 for none.}
 }
 \value{
-list: \code{vectors} [samples x (samples - 1 - rank)] and \code{values} (decreasing); \code{rank}, the rank of the
+list: \code{vectors} (samples x (samples - 1 - rank)) and \code{values} (decreasing); \code{rank}, the rank of the
 centred \code{X0}; \code{singular}, whether \code{K} has null directions among all contrasts; \code{curve}, used for \verb{mu_curve_*}.
 }
 \description{

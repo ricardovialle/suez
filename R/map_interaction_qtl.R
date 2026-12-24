@@ -22,12 +22,6 @@ qqnorm_no_plot=function(x) {
   qnorm( (rank(x)-a)/(n+1.0-2.0*a) )
 }
 
-#' Quantile normalize columns
-#' @param input Numeric matrix
-quantile_normalize_cols=function(input) {
-  apply(input, 2, qqnorm_no_plot)
-}
-
 #' Quantile normalize rows (to normal)
 #' @param input Numeric matrix
 #' @importFrom magrittr %>%
@@ -55,36 +49,30 @@ get_cis_geno.TabixFile = function(genotype, chrom, left, right, snploc, genome_b
   class(allele2) = "numeric"
   allele1 + allele2
 }
-                
-#' @export
-get_cis_geno.matrix = function(genotype, chrom, left, right, snploc, genome_build, ...) {
-  cis_snps=as.character(snploc$snpid[snploc$chr == chrom & snploc$pos > left & snploc$pos < right])
-  if (length(cis_snps)==0) NULL else genotype[cis_snps,,drop=F]
-}
 
 #' Response (e)QTL mapping
 #'
-#' @param input [genes x samples] matrix of log_2 expression values, e.g. cpm or fpkm
-#' @param genotype [SNPs x individuals] matrix of genotypes (can have some NAs) OR a Bioconductor `TabixFile`` object. Ignored (can be NULL) when `local_ancestry` is given.
-#' @param geneloc [genes x 4] data.frame with columns (geneid, chr, left, right). The intersect of geneloc$geneid and rownames(input) will be tested.
-#' @param snploc [SNPs x 3] data.frame with columns (snpid, chr, pos) where snpid's map to rows of `genotype`
-#' @param anno [samples x 2] data.frame with columns (individual, condition) where individual must correspond to column names of `genotype`. A `condition` with a single value (e.g. all 1) maps eQTLs without interaction tests.
+#' @param input Matrix (genes x samples) of log_2 expression values, e.g. cpm or fpkm, without NA. Columns are in the order of the rows of `anno`.
+#' @param genotype Matrix (SNPs x individuals) of ALT allele counts, with SNP ids and individual ids as row and column names, OR a Bioconductor `TabixFile` object. Values are rounded to 0/1/2, so imputed dosages are tested as hard calls; NA becomes the SNP's mean count. Ignored (can be NULL) when `local_ancestry` is given.
+#' @param geneloc data.frame, one row per gene, with columns (geneid, chr, left, right). The intersect of geneloc$geneid and rownames(input) will be tested.
+#' @param snploc data.frame, one row per SNP, with columns (snpid, chr, pos) where snpid's map to rows of `genotype`
+#' @param anno data.frame, one row per sample, without NA, with columns (individual, condition) where individual must correspond to column names of `genotype`. A `condition` with a single value (e.g. all 1) maps eQTLs without interaction tests.
 #'   `condition` may also be a numeric matrix column, e.g. `anno$condition = splines::ns(age, df = 3)`: both the
 #'   condition trajectory and the genotype effect are then smooth functions of age (varying-coefficient model),
 #'   and `p_interact` tests all genotype x basis terms jointly (`df_interact` = number of columns).
-#' @param sample_kernel [samples x samples] covariance matrix learned in suez step 1. If you don't want to control for latent confounders leave this as NULL to use the matrix representing which samples are from the same individual.
-#' @param normalization_approach One of (qq,log,linear) determining how to normalize within each gene. We recommend qq (quantile normalization to normal) to ensure the assumptions of the test hold.
+#' @param sample_kernel Covariance matrix (samples x samples) learned in suez step 1. If you don't want to control for latent confounders leave this as NULL to use the matrix representing which samples are from the same individual.
+#' @param normalization_approach How to normalize each gene: "qq" (default, normal scores), "log" (`input` centred and scaled), "linear" (2^input, centred and scaled) or "none" (`input` as is). We recommend qq to ensure the assumptions of the test hold.
 #' @param permutation_approach One of ("none","permute","boot"). We recommend boot (parametric bootstrap) since the permutation test is not really valid for interaction effect testing.
 #' @param cisdist How far from the gene boundaries to look for SNPs to test
-#' @param checkpoint_dir An optional directory to store per gene results. If mapping crashes these results will be reused to save time.
-#' @param debug Controls whether you see progress messages and whether errors are suppressed.
+#' @param checkpoint_dir An optional directory to store per gene results. A later run with the same directory reuses them. Files are matched by gene name only: use a new (or emptied) directory after changing any input or argument. Gene names must be valid file names (no "/").
+#' @param debug Controls whether you see progress messages and whether an error stops the run. With FALSE (default) a gene that fails is left out, with a warning at the end.
 #' @param genome_build Only required if `genotype` is `TabixFile`. Default is "GRCh38"
-#' @param maf_threshold Variants with minor allele frequency at or below this value are not tested.
+#' @param maf_threshold Variants with minor allele frequency at or below this value are not tested. SNPs with fewer than 5 ALT alleles or no variation are never tested. Outside local-ancestry mode, counts and frequencies are over all columns of `genotype`: subset it to the individuals in `anno`.
 #' @param local_ancestry Optional, for admixed samples: list with `dosage` and `hapcount`, each a list
-#'   with one [SNPs x individuals] matrix per ancestry (ALT dosage on that ancestry's haplotypes, and
+#'   with one SNPs x individuals matrix per ancestry (ALT dosage on that ancestry's haplotypes, and
 #'   number of haplotypes of that ancestry, 0/1/2), as written by Tractor's `extract_tracts.py` and read
 #'   by [read_tractor]. SNP ids (row names) map to `snploc`. Switches to the local-ancestry models below.
-#' @param covariates Optional [samples x q] numeric matrix or data.frame of fixed covariates added to
+#' @param covariates Optional numeric matrix (samples x q) or data.frame of fixed covariates added to
 #'   every model (e.g. global ancestry proportions or genotype PCs, age, sex).
 #' @param curve_at Optional: condition values at which to return the fitted curves, one row per point and one
 #'   column per condition term (a vector for a numeric condition; for a basis, the basis at those values, e.g.
@@ -98,7 +86,7 @@ get_cis_geno.matrix = function(genotype, chrom, left, right, snploc, genome_buil
 #' @param project_covariates TRUE (default): the condition and `covariates` are projected out of the data and the
 #'   kernel once, before the per-SNP fits. The variance components are then REML with respect to them, and the time
 #'   per SNP does not grow with the number of covariates. FALSE: they stay in every fit as fixed effects estimated by
-#'   maximum likelihood (suez <= 0.5), which underestimates the variances when there are many. For ordinary regression
+#'   maximum likelihood (suez <= 0.5), which underestimates the variances when there are many; they must then not be collinear. For ordinary regression
 #'   (no kernel variance) the p-values are the same.
 #'
 #' @details Model: y = X b + e, e ~ N(0, sigma2_k * K + sigma2 * I), K = `sample_kernel`, fitted by
@@ -116,7 +104,8 @@ get_cis_geno.matrix = function(genotype, chrom, left, right, snploc, genome_buil
 #' (or the environment variable SUEZ_THREADS) also fits each gene's SNP blocks on n threads (default 1;
 #' local-ancestry mode is not threaded). Results are identical at any thread count. Threads help when there are
 #' few genes or N is large (e.g. a GRM kernel with N >= 1000), and use much less memory than the same number of
-#' forked workers; total CPUs used = workers x threads.
+#' forked workers; total CPUs used = workers x threads. Call `set.seed()` before each run for reproducible bootstrap draws; results do
+#' not depend on the number of workers.
 #'
 #' @section Local-ancestry models:
 #' With `local_ancestry` (k ancestries), each SNP is fitted with the models of Tractor (Atkinson et al.
@@ -140,9 +129,11 @@ get_cis_geno.matrix = function(genotype, chrom, left, right, snploc, genome_buil
 #'
 #' @return data.frame, one row per gene x SNP: `l0`, `l_geno`, `l_interact` (log-likelihoods of the
 #' contrasts under the no-genotype, genotype and genotype x condition models), `p_geno` (LRT, df 1),
-#' `df_interact` and `p_interact` (LRT of `l_interact` vs `l_geno`; every LRT p-value uses an F reference,
+#' `df_interact` and `p_interact` (LRT of `l_interact` vs `l_geno`; interaction terms that cannot be estimated at a SNP,
+#' e.g. with few carriers, are not counted; every LRT p-value uses an F reference,
 #' F = (exp(LR / n) - 1) (n - p) / df on (df, n - p) df, n contrasts and p fixed effects of the larger model,
-#' exact for OLS and calibrated at small n where chi-square is not), `beta_geno` and `se_geno` (GLS
+#' exact for OLS; with repeated samples n counts samples, so p-values are somewhat too small with few individuals, e.g.
+#' null lambda about 1.05-1.2 at 20), `beta_geno` and `se_geno` (GLS
 #' genotype effect per ALT allele and its SE at the fitted variances), and for
 #' `permutation_approach = "boot"` `l_boot_geno` and `l_boot_interact` (one parametric bootstrap draw
 #' under the genotype model: 2 * (l_boot_interact - l_boot_geno) is a null draw of the interaction LR).
@@ -153,6 +144,14 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
                                normalization_approach="qq", permutation_approach="boot", cisdist=1e5, 
                                checkpoint_dir=NULL, debug=F, genome_build= "GRCh38", maf_threshold = 0,
                                local_ancestry=NULL, covariates=NULL, curve_at=NULL, project_covariates=TRUE) {
+
+  bad_input = function(...) stop(..., call. = FALSE)
+  if (!permutation_approach %in% c("none", "permute", "boot")) bad_input("Invalid permutation_approach: ", permutation_approach)
+  if (ncol(input) != nrow(anno)) bad_input("input has ", ncol(input), " samples (columns) but anno has ", nrow(anno), " rows.")
+  if (anyNA(input)) bad_input("input must not contain NA.")
+  if (anyNA(anno$condition) || anyNA(anno$individual)) bad_input("anno$individual and anno$condition must not contain NA.")
+  anno$individual = as.character(anno$individual)   # a factor or integer would index genotype columns by position
+  if (is.factor(anno$condition)) anno$condition = droplevels(anno$condition)
 
   if (normalization_approach=="qq") {
     input=quantile_normalize(input)
@@ -165,6 +164,7 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
   }
   
   geneloc = as.data.frame(geneloc) # code doesn't work with tibble
+  if (anyDuplicated(geneloc$geneid)) bad_input("geneloc$geneid has duplicates, e.g. ", geneloc$geneid[anyDuplicated(geneloc$geneid)])
 
   cat("Checkpoint dir:", checkpoint_dir, "\n")
   if (!is.null(checkpoint_dir)) dir.create(checkpoint_dir, recursive = T, showWarnings = F)
@@ -174,7 +174,11 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
   la_mode = !is.null(local_ancestry)
   if (la_mode) local_ancestry = check_local_ancestry(local_ancestry, anno$individual)
   ref_geno = if (la_mode) local_ancestry$dosage[[1]] else genotype
+  if (!la_mode && !is.matrix(genotype) && !inherits(genotype, "TabixFile")) bad_input("genotype must be a matrix or a TabixFile.")
   if (is.matrix(ref_geno)) {
+    miss = setdiff(anno$individual, colnames(ref_geno))
+    if (length(miss)) bad_input(length(miss), " individual(s) of anno are not column names of genotype, e.g. ", miss[1])
+    if (anyNA(snploc$pos)) bad_input("snploc$pos must not contain NA.")
     # cis lookup: snploc rows per chromosome sorted by position, and snploc -> genotype rows, built once
     # (scanning all of snploc for every gene costs ~20 ms per gene per million SNPs)
     geno_row = match(as.character(snploc$snpid), rownames(ref_geno))
@@ -192,8 +196,6 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
   gi = match(genes, geneloc$geneid)
   g_chr = geneloc$chr[gi]; g_left = geneloc$left[gi] - cisdist; g_right = geneloc$right[gi] + cisdist
   g_row = match(genes, rownames(input))
-
-
 
   # GxE multipliers: the numeric condition (one column per column of a basis matrix, e.g. splines::ns(age)),
   # or indicators of the non-reference levels; genotype x column j is the interaction term j
@@ -248,15 +250,19 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
   threads = suez_threads()
   errorhandling=if (debug) 'stop' else 'remove'
 
+  unsink = function() NULL
   if (!debug) {
     zz <- file( "/dev/null", open = "wt")
+    old = sink.number(type = "message")   # 2 = stderr, else the caller's own message sink
     sink(zz)
     sink(zz, type = "message")
-    on.exit({
-      sink(type="message")
+    unsink = function() {
+      if (old == 2) sink(type="message") else sink(getConnection(old), type="message")
       sink()
       close(zz)
-    })
+      unsink <<- function() NULL
+    }
+    on.exit(unsink())
   }
 
   # one seed per gene, drawn from the caller's RNG: results depend on set.seed() only, not on the cores
@@ -318,7 +324,8 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
     if (!is.null(checkpoint_dir)){
       check_fn = file.path(checkpoint_dir, paste0(gene, ".txt.gz"))
       if (file.exists(check_fn)) {
-        return(readr::read_tsv(check_fn))
+        return(as.data.frame(readr::read_tsv(check_fn, progress = FALSE,
+          col_types = readr::cols(gene = "c", cis_snp = "c", .default = "d"))))
       }
     }
     
@@ -334,7 +341,7 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
       y = as.numeric(input[g_row[j],]); Uy = drop(crossprod_U(U, y))
       gene_results = la_gene(gene, D, H, anno, C, U, lambda, Uy, UX0, permutation_approach=="boot", maf_threshold,
                              curve_at, sdC, eig, y)
-      if (!is.null(checkpoint_dir) && !is.null(gene_results)) readr::write_tsv(gene_results, check_fn)
+      if (!is.null(checkpoint_dir) && !is.null(gene_results)) write_checkpoint(gene_results, check_fn)
       return(gene_results)
     }
 
@@ -353,8 +360,9 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
     if (maf_threshold > 0) {
       af = rowMeans(geno_here, na.rm=T)/2 # ALT frequency, on unimputed genotypes
       mafs = pmin(af, 1 - af)
-      imp_geno = imp_geno[mafs > maf_threshold,,drop=F]
-      if (!is.null(rc$rot)) rows = rows[mafs > maf_threshold]
+      ok = !is.na(mafs) & mafs > maf_threshold   # NA: no calls
+      imp_geno = imp_geno[ok,,drop=F]
+      if (!is.null(rc$rot)) rows = rows[ok]
       if (nrow(imp_geno)==0) return(NULL)
     }
     
@@ -402,7 +410,7 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
 
     if (!is.null(checkpoint_dir)){
       cat("Saving results to ", checkpoint_dir, "\n")
-      readr::write_tsv(gene_results, check_fn)
+      write_checkpoint(gene_results, check_fn)
     }
 
     gene_results
@@ -422,7 +430,19 @@ map_interaction_qtl = function(input, genotype, geneloc, snploc, anno, sample_ke
     res = c(res, foreach(j=b, .errorhandling=errorhandling) %dopar% list(j, fit_one(genes[j], seeds[j], j)))
   }
   rc$rot = NULL
-  bind_tables(lapply(res[order(vapply(res, `[[`, 0L, 1))], `[[`, 2))
+  done = vapply(res, `[[`, 0L, 1)
+  unsink()
+  failed = genes[setdiff(seq_along(genes), done)]
+  if (length(failed)) warning(length(failed), " gene(s) failed and are not in the results, e.g. ",
+                              paste(utils::head(failed, 3), collapse = ", "), ". Use debug = TRUE to see the error.", call. = FALSE)
+  bind_tables(lapply(res[order(done)], `[[`, 2))
+}
+
+# Written under a temporary name first: a run that is killed leaves no partial file that a restart would reuse
+write_checkpoint = function(x, fn) {
+  tmp = file.path(dirname(fn), paste0(".partial-", Sys.getpid(), "-", basename(fn)))
+  readr::write_tsv(x, tmp)
+  if (!file.rename(tmp, fn)) stop("could not write ", fn, call. = FALSE)
 }
 
 # Curve columns <prefix><label> and se_<prefix><label>: h'b and sqrt(h'Vh) per SNP at each row h of H,

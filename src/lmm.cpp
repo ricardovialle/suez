@@ -1,6 +1,5 @@
-// Exact ML fits for map_interaction_qtl, all cis-SNPs of one gene per call (suez_fit_gene) and the general
-// per-SNP models of the local-ancestry mode (suez_fit_models). Same model, grid, peaks and Newton steps as
-// suez 0.4; 0.5 changes only how the weighted sums are formed (bench/EXPERIMENT_LOG.md).
+// Exact ML fits for map_interaction_qtl: all cis-SNPs of one gene per call (suez_fit_gene), the general per-SNP
+// models of the local-ancestry mode (suez_fit_models), and the kernel and genotype rotations they use.
 //
 // Model on rotated data: Uy = UX b + e, e ~ N(0, diag(s (h lam + (1 - h)))). Every quantity the fits need is a
 // weighted sum over contrasts t, sum_t f(h, lam_t) u_t v_t, with f = w = 1 / d, c w^2 or c^2 w^3 (c = lam - 1,
@@ -13,7 +12,7 @@
 // The grid evaluates all h at once (moments x grid weights, a GEMM) and solves the per-SNP normal equations by
 // the Schur complement on the shared X0 block. Where the normal equations cancel, values are recomputed from
 // direct residuals. SNPs are processed in blocks (rotation, moments, grid, fits, bootstrap), so memory does not
-// grow with the moments of a whole gene. Bootstrap normals are drawn in SNP and contrast order, as in suez 0.4.
+// grow with the moments of a whole gene. Bootstrap normals are drawn in SNP and contrast order.
 #define USE_FC_LEN_T
 #include <RcppEigen.h>
 #include <R_ext/Lapack.h>
@@ -28,6 +27,7 @@
 #include <cstring>
 #include <atomic>
 #include <exception>
+#include <system_error>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -42,7 +42,7 @@ static const double NEG_INF = -std::numeric_limits<double>::infinity();
 static const double POS_INF = std::numeric_limits<double>::infinity();
 static const double L10 = 2.302585092994046;   // log(10)
 
-// h grid as suez 0.4: h = 0, x = log10(h / (1 - h)) uniform on [-5, 5] (80 points), h = 1.
+// h grid: h = 0, x = log10(h / (1 - h)) uniform on [-5, 5] (80 points), h = 1.
 static std::vector<double> make_grid() {
   const int nx = 80; const double xl = 5;
   std::vector<double> h(1, 0.0);
@@ -51,7 +51,7 @@ static std::vector<double> make_grid() {
 }
 static const std::vector<double> HS = make_grid();
 static const int NG = HS.size();
-static const int MAX_PEAKS = 3;   // local maxima of the grid refined per fit (as suez 0.4)
+static const int MAX_PEAKS = 3;   // local maxima of the grid refined per fit
 
 // Thresholds (why each value):
 // Non-null eigenvalues within this relative spread share one weight: |w(lam) - w(lam_g)| / w <= h |dlam| / d
@@ -70,13 +70,13 @@ static const double TAYLOR_TOL = 1e-13;
 static const double LR_TOL = 1e-13;
 static const int LR_MIN = 64, LR_GAIN = 4, LR_KMAX = 80;
 // Grid: rss = y'Wy - rhs'b loses all digits when rss / y'Wy approaches eps; below 1e-10 the grid value is
-// recomputed from direct residuals (reviewer: near-perfect fits).
+// recomputed from direct residuals (near-perfect fits).
 static const double CANCEL_GRID = 1e-10;
 // Profile (Newton values, final values): g = coef . moments has relative error ~ eps sum|terms| / g; below 1e-3
-// (error >~ 2e-13) it switches to direct residuals, as suez 0.4 always does.
+// (error >~ 2e-13) it switches to direct residuals always does.
 static const double CANCEL_PROF = 1e-3;
-// Schur pivot (relative to the column's own weighted norm) below which the per-SNP system is solved by 0.4's
-// LDLT on the full matrix (collinear SNP / interaction / covariates: 0.4's pseudo-solve).
+// Schur pivot (relative to the column's own weighted norm) below which the per-SNP system is solved by a
+// pivoted LDLT on the full matrix (collinear SNP / interaction / covariates: PinvLDLT's pseudo-solve).
 static const double SCHUR_PIVOT = 1e-10;
 // SNPs per block: the per-SNP moments (rows x pairs x block doubles) are kept near MOMENT_BYTES, so memory does
 // not grow with covariates x eigenvalue groups (30 covariates, GRM: ~100 pairs x ~200 rows -> ~25 SNPs), with
@@ -94,7 +94,8 @@ template <class F> static void par_for(int n, int nt, F f) {
     for (int t; (t = next++) < n;)
       try { f(t, w); } catch (...) { std::lock_guard<std::mutex> g(mu); if (!err) err = std::current_exception(); next = n; }
   };
-  std::vector<std::thread> th; for (int w = 1; w < nt; ++w) th.emplace_back(work, w);
+  std::vector<std::thread> th; th.reserve(nt - 1);
+  try { for (int w = 1; w < nt; ++w) th.emplace_back(work, w); } catch (const std::system_error&) {}   // no more threads: use those that started
   work(0); for (auto& x : th) x.join();
   if (err) std::rethrow_exception(err);
 }
@@ -213,7 +214,7 @@ struct Spectrum {
   }
   int R() const { return rows.size(); }
   int nnull_rows() const { return n0 ? K + 1 : 0; }
-  // 0.4's any(d <= 0): d is linear in lam, so its extremes decide
+  // any(d <= 0): d is linear in lam, so its extremes decide
   bool is_bad(double h) const { return !(h * lmin + (1 - h) > 0 && h * lmax + (1 - h) > 0); }
   MatrixXd permute(const MatrixXd& M) const { MatrixXd P(M.rows(), M.cols()); for (int i = 0; i < n; ++i) P.row(i) = M.row(perm[i]); return P; }
   // moments of the pair (u, v) on every row
@@ -305,7 +306,7 @@ struct GridW {
       bad[i] = sp.is_bad(HS[i]);
       if (bad[i]) { A.row(i).setZero(); continue; }
       sp.weights(HS[i], false, W[i]); A.row(i) = W[i].mw(0).matrix().transpose();
-      logdet[i] = (HS[i] * lam + (1 - HS[i])).log().sum();   // as suez 0.4
+      logdet[i] = (HS[i] * lam + (1 - HS[i])).log().sum();
     }
   }
 };
@@ -373,13 +374,12 @@ static Model make_model(const Block& bl, int s, const std::vector<int>& cols) {
   return m;
 }
 
-// LDLT (pivoted, as suez 0.4) whose solve treats a column as absent when its pivot is negligible relative to its own
-// weighted norm (D_i / A_ii < COLLINEAR: 1 - R^2 of the column on the earlier ones below 1e-14). 0.4's
-// LDLT only drops exactly zero pivots; for duplicated / collinear columns its pivot is exactly zero or rounding
+// LDLT (pivoted) whose solve treats a column as absent when its pivot is negligible relative to its own
+// weighted norm (D_i / A_ii < COLLINEAR: 1 - R^2 of the column on the earlier ones below 1e-14). A plain
+// LDLT only drops exactly zero pivots; for duplicated / collinear columns the pivot is exactly zero or rounding
 // noise, and with noise b runs to ~1/eps along the null direction and the residual loses its digits. The
 // ratio is scale-free, so badly scaled but independent columns (raw-scale covariates) are untouched. 1e-14 (not
-// 1e-12): at 1 - R^2 = 1e-12 0.4 is still exact and a larger tolerance dropped real information
-// (bench/proto/review/cand/collinear_sweep.R).
+// 1e-12): at 1 - R^2 = 1e-12 the solve is still exact and a larger tolerance dropped real information.
 static const double COLLINEAR = 1e-14;
 struct PinvLDLT {
   Eigen::LDLT<MatrixXd> L; VectorXd d0;
@@ -438,7 +438,7 @@ struct FastLDLT {
 };
 
 // ---------------------------------------------------------------- profile likelihood (Newton, final values)
-// As suez 0.4: f = -(n/2) log(g/n) - (1/2) sum log d - n/2, with g = r'Wr, f' and f'' from Q1 = sum c w^2 r^2,
+// f = -(n/2) log(g/n) - (1/2) sum log d - n/2, with g = r'Wr, f' and f'' from Q1 = sum c w^2 r^2,
 // Q2 = sum c^2 w^3 r^2 - Xv'A^-1 Xv, Xv = X' diag(c w^2) r, the trace terms sum c w and sum c^2 w^2.
 // Sums come from the pair moments (MM' x row weights); r'Dr = coef . (MM' D) with coef the quadratic form of
 // r = y - Xb in the pairs; with direct residuals where that cancels.
@@ -514,7 +514,7 @@ struct Profile {
 
 struct Fit { double value = NAN, s2k = NAN, s2 = NAN; VectorXd b; bool ok = false; };
 
-// Safeguarded Newton in x = log10(delta) around grid point `best`, as suez 0.4.
+// Safeguarded Newton in x = log10(delta) around grid point `best`.
 static std::pair<double, double> newton(Profile& P, const Model& m, const double* v, int best) {
   const double XCAP = 12;
   auto X_of = [&](double h) { return h <= 0 ? -XCAP : h >= 1 ? XCAP : std::max(-XCAP, std::min(XCAP, std::log10(h / (1 - h)))); };
@@ -570,9 +570,9 @@ static Fit refine(Profile& P, const Model& m, const double* v) {
 
 // ---------------------------------------------------------------- grid values
 // V (S x NG) for each model of `models` (block-column indices added to X0; a zero column is left out for that
-// SNP as in suez 0.4). R = moments x grid weights; the null group's direct sums are added at grid points where its
+// SNP). R = moments x grid weights; the null group's direct sums are added at grid points where its
 // expansion does not hold. Normal equations by the Schur complement on X0 (A00^-1 per grid point, shared),
-// the k x k remainder by Cholesky; LDLT on the full system (suez 0.4) for a small pivot; direct residuals where
+// the k x k remainder by Cholesky; LDLT on the full system for a small pivot; direct residuals where
 // rss / y'Wy < CANCEL_GRID.
 // Per grid point, A00^+ = F F' with F' = D^{+1/2} L^-1 P from the pivoted LDLT (PinvLDLT's rule for dropped
 // pivots; sg = sign of the kept pivot, 0 when dropped), so a' A00^+ b = (F'a) . (sg (F'b)): the per-SNP products
@@ -613,7 +613,7 @@ static double grid_direct(const Block& bl, const GridW& gw, int i, int s, const 
 
 // y-free part of the per-SNP normal equations (transformed columns F'a_c and Schur entries per grid point): the same
 // for the data and bootstrap grids of a SNP block (same X0 and B, y differs), so the bootstrap grid reuses the data
-// grid's (round 12: algorithm specialist's SchurCache idea on the factored grid).
+// grid's.
 struct SchurCache { bool ok = false; int S = 0; std::vector<char> used; std::vector<std::vector<MatrixXd>> At; std::vector<MatrixXd> SC; };
 static std::vector<MatrixXd> grid_values(const Block& bl, const GridW& gw, const X0Grid& xg, const std::vector<std::vector<int>>& models,
                                          SchurCache* cache = nullptr, bool reuse = false) {
@@ -690,7 +690,7 @@ static std::vector<MatrixXd> grid_values(const Block& bl, const GridW& gw, const
           for (int r = j + 1; r < kk; ++r) { double x = Sc[r * k + j]; for (int l = 0; l < j; ++l) x -= Sc[r * k + l] * Sc[j * k + l]; Sc[r * k + j] = x / ljj; }
           double x = u[j]; for (int l = 0; l < j; ++l) x -= Sc[j * k + l] * u[l]; u[j] = x / ljj; rss -= u[j] * u[j];
         }
-        if (full) {   // 0.4's LDLT on the full system (pseudo-solve for collinear columns)
+        if (full) {   // LDLT on the full system (pseudo-solve for collinear columns)
           const int p = p0 + kk; MatrixXd A(p, p); VectorXd rhs(p);
           auto cix = [&](int e) { return e < p0 ? e : p0 + mb[e - p0]; };
           for (int e = 0; e < p; ++e) { rhs[e] = M(i, s, cix(e), iy); for (int f = 0; f < p; ++f) A(e, f) = M(i, s, cix(e), cix(f)); }
@@ -714,8 +714,8 @@ static std::vector<MatrixXd> grid_values(const Block& bl, const GridW& gw, const
 // U'M with repeated rows of M (samples of one individual share a genotype; the interaction column is constant
 // over the reference condition): M = Z Mu, U'M = (Z'U)' Mu; only the summation order changes.
 // Threaded (nt > 1): the result's rows (contrasts) in chunks of ROT_ROWS. Eigen's GEMM gives bitwise the same rows
-// for any row partition in multiples of 24 (3 x the packet size of the NEON / AVX / AVX-512 kernels; bench/proto/r12/
-// parallel/gemm_bits.cpp), and UZ is summed per element in sample order, so the result equals the serial one.
+// for any row partition in multiples of 24 (3 x the packet size of the NEON / AVX / AVX-512 kernels),
+// and UZ is summed per element in sample order, so the result equals the serial one.
 static const int ROT_ROWS = 240;
 static MatrixXd rotate(const Eigen::Map<MatrixXd>& U, const MatrixXd& M, int nt) {
   const int N = M.rows(), S = M.cols(), n = U.cols(), nch = (n + ROT_ROWS - 1) / ROT_ROWS;
@@ -809,9 +809,8 @@ static bool standardize(Eigen::Ref<VectorXd> x, double& sd) {
   x /= sd; return true;
 }
 
-// beta and se as suez 0.4: (X'W'X)^-1 by LU with W' = W / s at the optimum (A = X'WX of the fit in P)
 // GLS estimates and SEs at the fit: (X'WX)^-1 by LU on the columns the pivoted LDLT keeps; a column dropped as
-// collinear gets NA (0.4 inverted the singular matrix: NaN, or se = 0 for identified terms when e.g. an
+// collinear gets NA (inverting the singular matrix gives NaN, or se = 0 for identified terms when e.g. an
 // ancestry is absent at the locus and the local-ancestry columns are collinear).
 // V (optional): the full covariance of beta, NA in the rows / columns of dropped columns.
 static void wald(const Profile& P, VectorXd& beta, VectorXd& se, MatrixXd* V = nullptr) {
@@ -844,17 +843,47 @@ struct LazyRotated {
   }
 };
 
+// ---------------------------------------------------------------- input sizes and column ranks
+static int n_contrasts(const Eigen::Map<MatrixXd>& U) { return U.cols(); }
+static int n_contrasts(const SpBasis& U) { return U.tail ? U.free.size() + U.W.cols() : U.U.cols(); }
+static int n_samples(const Eigen::Map<MatrixXd>& U) { return U.rows(); }
+static int n_samples(const SpBasis& U) { return U.U.rows(); }
+// Sizes of the rotated inputs; returns UX0 (n x 0 when it has no columns, whatever its row count)
+template <class UT> static MatrixXd check_rotated(const UT& U, const VectorXd& lam, const VectorXd& Uy, const MatrixXd& UX0) {
+  const int n = n_contrasts(U);
+  if (lam.size() != n || Uy.size() != n || (UX0.cols() && UX0.rows() != n))
+    Rcpp::stop("lambda (%d), Uy (%d) and UX0 (%d rows) must be rotated by U: %d contrasts", (int)lam.size(), (int)Uy.size(), (int)UX0.rows(), n);
+  if (!lam.allFinite()) Rcpp::stop("lambda must be finite");
+  return UX0.cols() ? UX0 : MatrixXd(n, 0);
+}
+// Orthonormal basis grown column by column (Gram-Schmidt, twice). add(): false, and the basis unchanged, if the column
+// is zero or its residual is below RANK_TOL of its norm (1 - R^2 < 1e-8): in the span of the columns before it. An
+// exactly redundant column leaves ~1e-15, so the decision does not hang on rounding (BLAS, thread count).
+static const double RANK_TOL = 1e-4;
+struct Basis {
+  MatrixXd Q; int r = 0;
+  Basis(int n, int m) : Q(n, m) {}
+  bool add(VectorXd v) {
+    const double n0 = v.norm(); if (!(n0 > 0)) return false;
+    for (int i = 0; i < 2; ++i) v -= Q.leftCols(r) * (Q.leftCols(r).transpose() * v).eval();
+    const double n1 = v.norm(); if (!(n1 > RANK_TOL * n0) || r == Q.cols()) return false;
+    Q.col(r++) = v / n1; return true;
+  }
+};
+
 // ---------------------------------------------------------------- fit_gene (suez_fit_gene)
 // Term columns rotated once for a block of genes (suez_rotate_terms): R[j] (N-1 x SNPs of the block) for term j
 // (genotype, then genotype x C_j), and this gene's columns in them (0-based). A SNP in the cis windows of several
 // genes is then rotated once instead of once per gene.
 struct PreRot { std::vector<Eigen::Map<const MatrixXd>> R; std::vector<int> cols; };
 template <class UT>
-static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy_, const MatrixXd& UX0_,
+static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy_, const MatrixXd& UX0_in,
                            const Eigen::Map<MatrixXd>& G, const MatrixXd& C, bool boot, int nt, bool want_cov,
                            const PreRot* pre = nullptr) {
   // columns c0 .. c0 + w - 1 of term j from pre
   auto take = [&](int j, int c0, int w) { MatrixXd M(pre->R[j].rows(), w); for (int s = 0; s < w; ++s) M.col(s) = pre->R[j].col(pre->cols[c0 + s]); return M; };
+  const MatrixXd UX0_ = check_rotated(U, lam_, Uy_, UX0_in);
+  if (G.rows() != n_samples(U) || (C.cols() && C.rows() != G.rows())) Rcpp::stop("G and C need one row per sample (%d)", n_samples(U));
   const int S = G.cols(), q = C.cols(), p0 = UX0_.cols(), n = Uy_.size();
   const ArrayXd lam = lam_.array();
   const Spectrum sp(lam); const GridW gw(sp, lam); Profile PR(sp);
@@ -873,6 +902,35 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
   // standardized genotype and interaction columns, made and rotated per chunk (LazyRotated)
   VectorXd gsd(S); std::vector<std::vector<bool>> iok(q, std::vector<bool>(S)); VectorXi df = VectorXi::Zero(S);
   std::vector<std::vector<double>> isd(q, std::vector<double>(S)); std::vector<bool> gin(S);   // gin: G in the span of projected covariates
+  // Joint rank of [X0, G, G x C_1, ...] per SNP: with few carriers the interaction columns can be collinear together
+  // although no single one is. Those in the span of the earlier columns are left out and not counted in df; the
+  // interaction model's effects (gx) are then not unique (NA). C is centred: the same span given G, better scaled.
+  // Screened by a Cholesky, exact Gram-Schmidt only for a small pivot.
+  Basis X0b(n, q ? p0 : 0); if (q) for (int e = 0; e < p0; ++e) X0b.add(UX0_.col(e));
+  std::vector<bool> joint(S);
+  auto drop_collinear = [&](std::vector<MatrixXd>& R, int c0, int w) {
+    const auto Q0 = X0b.Q.leftCols(X0b.r);
+    std::vector<MatrixXd> E(1 + q); MatrixXd nrm(w, 1 + q);
+    for (int j = 0; j <= q; ++j) {
+      E[j] = R[j];
+      if (j) { const double mu = C.col(j - 1).mean(); for (int s = 0; s < w; ++s) if (iok[j - 1][c0 + s]) E[j].col(s) -= (mu * gsd[c0 + s] / isd[j - 1][c0 + s]) * R[0].col(s); }
+      nrm.col(j) = E[j].colwise().squaredNorm().transpose();
+    }
+    std::vector<MatrixXd> D = E;   // residuals on X0, for the screen
+    if (X0b.r) for (MatrixXd& M : D) M -= Q0 * (Q0.transpose() * M).eval();
+    for (int s = 0; s < w; ++s) {
+      const int t = c0 + s; MatrixXd H(1 + q, 1 + q), L = MatrixXd::Zero(1 + q, 1 + q); bool fine = true;
+      for (int a = 0; a <= q; ++a) for (int b = 0; b <= a; ++b) H(a, b) = D[a].col(s).dot(D[b].col(s));
+      for (int a = 0; a <= q && fine; ++a) for (int b = 0; b <= a; ++b) {
+        double v = H(a, b); for (int l = 0; l < b; ++l) v -= L(a, l) * L(b, l);
+        if (a == b) { const bool in = a ? iok[a - 1][t] : !gin[t]; if (in && !(v > 1e-3 * nrm(s, a))) { fine = false; break; } L(a, a) = in ? std::sqrt(v) : 0; }
+        else L(a, b) = L(b, b) > 0 ? v / L(b, b) : 0;
+      }
+      if (fine) continue;
+      Basis B(n, X0b.r + 1 + q); B.Q.leftCols(X0b.r) = Q0; B.r = X0b.r; B.add(E[0].col(s));
+      for (int j = 1; j <= q; ++j) if (iok[j - 1][t] && !B.add(E[j].col(s))) { R[j].col(s).setZero(); iok[j - 1][t] = false; --df[t]; joint[t] = true; }
+    }
+  };
   auto load = [&](int c0, int w) {
     std::vector<MatrixXd> R;
     MatrixXd Gc = G.middleCols(c0, w);
@@ -885,6 +943,7 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
       R.push_back(pre ? take(1 + j, c0, w) : rotate_all(U, Ic, nt));
       for (int s = 0; s < w; ++s) if (iok[j][c0 + s] && spanned(R[1 + j], s, G.rows())) { R[1 + j].col(s).setZero(); iok[j][c0 + s] = false; --df[c0 + s]; }
     }
+    if (q) drop_collinear(R, c0, w);
     return R;
   };
   LazyRotated lr;
@@ -898,7 +957,7 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
   Rcpp::NumericMatrix out(S, 7);   // l_geno, l_interact, df, beta, se, l_boot_geno, l_boot_interact
   std::fill(out.begin(), out.end(), NA_REAL);
   // want_cov: per SNP (gx), the interaction model's per-allele effects of G, G x C_1..C_q (C as passed) and their
-  // covariance (column-major k1 x k1); NA for a term dropped at that SNP. Also used by eqtl_smk: with one C column,
+  // covariance (column-major k1 x k1); NA for a term dropped at that SNP, and for all if the terms are jointly collinear. With one C column,
   // b_gi = gx[, 2] and its SE = sqrt(gx[, 6]).
   const int k1g = 1 + q; Rcpp::NumericMatrix gx(want_cov ? S : 0, k1g + k1g * k1g);
   std::fill(gx.begin(), gx.end(), NA_REAL); double* GX = gx.begin();
@@ -907,7 +966,7 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
   const int k1 = 1 + q, nper = p0 * k1 + k1 * (k1 + 1) / 2 + k1 + p0 + 1;   // per-SNP pairs of the bootstrap block
   const int SB = std::max(16, std::min(256, (int)(MOMENT_BYTES / (8.0 * sp.RM() * nper))));
   // SNP blocks (the serial blocks, so identical results at any thread count) in waves of nt: rotation and the
-  // bootstrap normals on this thread in block order (R's RNG in SNP order, as suez 0.4), the data fits and the
+  // bootstrap normals on this thread in block order (R's RNG in SNP order), the data fits and the
   // bootstrap refits of a wave's blocks in parallel. nt = 1: block by block, as before. Workers write only their own
   // rows of `out` (plain memory, no R API).
   const int nb = (S + SB - 1) / SB, wave = std::max(1, nt);
@@ -934,7 +993,7 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
         if (df[s] > 0) {
           VectorXd v2 = VV[1].row(sl).transpose(); Fit f2 = refine(P, make_model(bd, sl, cols2(s)), v2.data()); ok_nested(f2, k.f1[sl]);
           if (f2.ok) o(s, 1) = f2.value;
-          if (f2.ok && want_cov) {
+          if (f2.ok && want_cov && !joint[s]) {
             VectorXd b2, s2; MatrixXd V2; wald(P, b2, s2, &V2);
             std::vector<int> ix(k1g, -1); std::vector<double> sc(k1g); if (!gin[s]) ix[0] = p0; sc[0] = gsd[s];
             int nxt = p0 + 1; for (int j = 0; j < q; ++j) if (iok[j][s]) { ix[1 + j] = nxt++; sc[1 + j] = isd[j][s]; }
@@ -949,7 +1008,7 @@ static Rcpp::List fit_gene(const UT& U, const VectorXd& lam_, const VectorXd& Uy
       }
     });
     if (!boot) continue;
-    // bootstrap: one y per SNP, drawn in SNP order and in the original contrast order (as suez 0.4)
+    // bootstrap: one y per SNP, drawn in SNP order and in the original contrast order
     for (Blk& k : wv) {
       k.Yb = MatrixXd::Zero(n, k.sb);
       for (int sl = 0; sl < k.sb; ++sl) {
@@ -1087,10 +1146,13 @@ extern "C" SEXP suez_fit_gene_threads(SEXP U, SEXP lambda, SEXP Uy, SEXP UX0, SE
 // design (npar), beta / se on the standardized scale (b of the fit, se from (X'W'X)^-1), y simulated per SNP
 // under model boot_null in SNP order, then models boot_null and boot_alt refitted.
 template <class UT>
-static Rcpp::List fit_models(const UT& U, const VectorXd& lam_, const VectorXd& Uy_, const MatrixXd& UX0_,
+static Rcpp::List fit_models(const UT& U, const VectorXd& lam_, const VectorXd& Uy_, const MatrixXd& UX0_in,
                              Rcpp::List cols, Rcpp::List models, int boot_null, int boot_alt,
                              const Rcpp::IntegerVector& cov_models, int cx) {
+  const MatrixXd UX0_ = check_rotated(U, lam_, Uy_, UX0_in);
   const int n = Uy_.size(), p0 = UX0_.cols(), M = models.size(), nc = cols.size();
+  if (nc == 0) Rcpp::stop("cols must not be empty");
+  if (cov_models.size() && cx > p0) Rcpp::stop("cov_x0 exceeds the columns of UX0");
   const ArrayXd lam = lam_.array();
   const Spectrum sp(lam); const GridW gw(sp, lam); Profile PR(sp);
   const MatrixXd UX0 = sp.permute(UX0_), Y1 = sp.permute(MatrixXd(Uy_));
@@ -1098,8 +1160,9 @@ static Rcpp::List fit_models(const UT& U, const VectorXd& lam_, const VectorXd& 
   std::vector<Eigen::Map<const MatrixXd>> C;
   for (int j = 0; j < nc; ++j) { Rcpp::NumericMatrix m = cols[j]; C.emplace_back(m.begin(), m.nrow(), m.ncol()); }
   const int S = C[0].cols();
+  for (const auto& m : C) if (m.rows() != n_samples(U) || m.cols() != S) Rcpp::stop("every matrix of cols must be samples (%d) x SNPs (%d)", n_samples(U), S);
   std::vector<std::vector<int>> mods(M);
-  for (int m = 0; m < M; ++m) { Rcpp::IntegerVector t = models[m]; mods[m].assign(t.begin(), t.end()); }
+  for (int m = 0; m < M; ++m) { Rcpp::IntegerVector t = models[m]; mods[m].assign(t.begin(), t.end()); for (int j : mods[m]) if (j < 0 || j >= nc) Rcpp::stop("model %d: column index out of range", m + 1); }
 
   Rcpp::NumericMatrix ll(S, M); Rcpp::IntegerMatrix npar(S, M); std::fill(ll.begin(), ll.end(), NA_REAL);
   std::vector<Rcpp::NumericMatrix> beta, se;
@@ -1157,7 +1220,7 @@ static Rcpp::List fit_models(const UT& U, const VectorXd& lam_, const VectorXd& 
             for (int a = 0; a < d; ++a) for (int b = 0; b < d; ++b)
               if (ix[a] >= 0 && ix[b] >= 0) cvm[covi[m]](s, a + d * b) = Vb(ix[a], ix[b]);
           }
-          if (m == boot_null) {   // SNP order within this block; blocks in order: 0.4's draw sequence
+          if (m == boot_null) {   // SNP order within this block; blocks in order
             for (int i = 0; i < n; ++i) Yb(pos[i], sl) = std::sqrt(f.s2k * lam[i] + f.s2) * R::norm_rand();
             for (size_t a = 0; a < c.size(); ++a) Yb.col(sl) += f.b[a] * Eigen::Map<const VectorXd>(bd.col(c[a], sl), n);
           }
@@ -1199,20 +1262,6 @@ extern "C" SEXP suez_fit_models(SEXP U, SEXP lambda, SEXP Uy, SEXP UX0, SEXP col
 }
 
 // ---------------------------------------------------------------- estimable terms of the local-ancestry models
-// Orthonormal basis grown column by column (Gram-Schmidt, twice). add(): false, and the basis unchanged, if the column
-// is zero or its residual is below RANK_TOL of its norm (1 - R^2 < 1e-8): in the span of the columns before it. An
-// exactly redundant column leaves ~1e-15, so the decision does not hang on rounding (BLAS, thread count).
-static const double RANK_TOL = 1e-4;
-struct Basis {
-  MatrixXd Q; int r = 0;
-  Basis(int n, int m) : Q(n, m) {}
-  bool add(VectorXd v) {
-    const double n0 = v.norm(); if (!(n0 > 0)) return false;
-    for (int i = 0; i < 2; ++i) v -= Q.leftCols(r) * (Q.leftCols(r).transpose() * v).eval();
-    const double n1 = v.norm(); if (!(n1 > RANK_TOL * n0) || r == Q.cols()) return false;
-    Q.col(r++) = v / n1; return true;
-  }
-};
 // Which terms of one SNP's models are estimable, from the whole design M2 = [1, C | LA | G | LA x C | G x C] (LA_1..k-1,
 // G_1..k; x C_1, then x C_2, ...), not term by term: with few carriers of an ancestry its LA, G, LA x C and G x C columns
 // are jointly collinear. The covariates are not looked at, so the answer is the same with or without projecting them.
@@ -1249,7 +1298,7 @@ extern "C" SEXP suez_la_rank(SEXP C_, SEXP Ls_, SEXP Gs_, SEXP Gsum_) {
   MatrixXd PF(N, f * (f + 1) / 2), W(N, T * (T + 1) / 2);
   for (int a = 0; a < f; ++a) for (int b = a; b < f; ++b) PF.col(pidx(a, b, f)) = F.col(a).cwiseProduct(F.col(b));
   Rcpp::LogicalMatrix drop(S, m - f), dropS(S, f), ne1(S, k), ne2(S, k * f);
-  MatrixXd x(N, T), H, L(m, m); x.col(0).setOnes(); int flagged = 0;
+  MatrixXd x(N, T), H, L(m, m); x.col(0).setOnes();
   auto screen = [&](const std::vector<Col>& ch) {   // true: every nonzero column clearly adds to the ones before
     const int M = ch.size();
     for (int i = 0; i < M; ++i) {
@@ -1270,7 +1319,6 @@ extern "C" SEXP suez_la_rank(SEXP C_, SEXP Ls_, SEXP Gs_, SEXP Gsum_) {
     for (int i = f; i < m; ++i) drop(s, i - f) = zero(all[i]);
     for (int j = 0; j < f; ++j) dropS(s, j) = zero({T - 1, j});
     if (screen(all) && screen(chS) && screen(chC)) continue;
-    ++flagged;
     auto col = [&](const Col& z) { return VectorXd(x.col(z.t).cwiseProduct(F.col(z.c))); };
     Basis B(N, m); int r0 = 0, r1 = 0, r1c = 0; bool d1 = false, d2 = false;
     for (int i = 0; i < m; ++i) {
@@ -1293,25 +1341,23 @@ extern "C" SEXP suez_la_rank(SEXP C_, SEXP Ls_, SEXP Gs_, SEXP Gsum_) {
     if (d1) unest(m1, r1, m0, m1, [&](int g, bool v) { ne1(s, g) = v; });
     if (d2) { unest(m, B.r, m0, m1, [&](int g, bool v) { ne2(s, g) = v; }); unest(m, B.r, m1c, m, [&](int g, bool v) { ne2(s, k + g) = v; }); }
   }
-  return Rcpp::List::create(Rcpp::Named("drop") = drop, Rcpp::Named("dropS") = dropS, Rcpp::Named("ne1") = ne1, Rcpp::Named("ne2") = ne2, Rcpp::Named("flagged") = flagged);
+  return Rcpp::List::create(Rcpp::Named("drop") = drop, Rcpp::Named("dropS") = dropS, Rcpp::Named("ne1") = ne1, Rcpp::Named("ne2") = ne2);
   END_RCPP
 }
 
 extern "C" SEXP suez_sp_crossprod(SEXP U, SEXP M) {
   BEGIN_RCPP
-  return Rcpp::wrap(sp_map(U).cross(Rcpp::as<Eigen::Map<MatrixXd>>(M)));
+  const SpBasis B = sp_map(U);
+  if (Rf_nrows(M) != n_samples(B)) Rcpp::stop("suez_sp_crossprod: %d rows, but the basis has %d samples", Rf_nrows(M), n_samples(B));
+  return Rcpp::wrap(B.cross(Rcpp::as<Eigen::Map<MatrixXd>>(M)));
   END_RCPP
 }
 
 // ---------------------------------------------------------------- lean contrast eigen-decomposition (memory)
-// kernel_contrast_eigen in one call, with the same arithmetic as the R code it replaces (K1 = K - 2 w u',
-// K2 = K1 - 2 u (u'K1), eigen of K2[-1, -1], U = H [0; V]; sums in reference dgemv order with FMA, as R's
-// reference BLAS). Eigen's solver runs in place inside the returned N x (N-1) matrix (holds K + U instead of
-// ~7 N x N matrices); LAPACK's dsyevr (as eigen(symmetric = TRUE)) writes its vectors into U (K + K2 + U).
-// Returns list(vectors = U, values) (values decreasing).
+// Takes K1 = K H and z = u'K1 (formed by R's BLAS), forms K2[-1, -1] = K1 - 2 u z' without FMA, eigen-decomposes it
+// with Eigen in place or with LAPACK's dsyevr, and returns list(vectors = H [0; V], values), values decreasing. The
+// vectors use the returned N x (N-1) matrix as work space: K + K1 + U in memory. u = z = 0: plain K1[-1, -1].
 #pragma clang fp contract(off)
-// Variant taking K1 = K H and z = u'K1 from R (R's BLAS), and forming crossprod(u, V) with R's BLAS call:
-// identical to the R code under any BLAS, holds K + K1 + U.
 extern "C" SEXP suez_contrast_eigen(SEXP K1_, SEXP u_, SEXP z_, SEXP lapack_) {
   BEGIN_RCPP
   const int n = Rf_nrows(K1_), m = n - 1; const bool lapack = Rf_asLogical(lapack_);

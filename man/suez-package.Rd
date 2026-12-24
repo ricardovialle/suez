@@ -4,15 +4,22 @@
 \name{suez-package}
 \alias{suez-package}
 \alias{suez}
-\title{The 'suez' package.}
+\title{suez: molecular response QTL mapping}
 \description{
 Maps expression QTLs and genotype x condition (response) eQTLs with linear mixed models that account for repeated samples, relatedness and hidden confounders, extending the PANAMA approach to repeat measurements and multiple conditions (with optional local-ancestry models for admixed samples)
 }
 \references{
-* Fusi N, Stegle O, Lawrence ND. 2012. Joint modelling of confounding factors and prominent genetic regulators provides increased accuracy in genetical genomics studies. PLoS Computational Biology 8:e1002330.
+\itemize{
+\item Fusi N, Stegle O, Lawrence ND. 2012. Joint modelling of confounding factors and prominent genetic regulators provides increased accuracy in genetical genomics studies. PLoS Computational Biology 8:e1002330. https://doi.org/10.1371/journal.pcbi.1002330, PMID: 22241974
+\item Knowles* DA, Burrows* CK, Blischak JD, Patterson KM, Serie DJ, Norton N, Ober C, Pritchard JK and Gilad Y (2018), "Determining the genetic basis of anthracycline-cardiotoxicity by molecular response QTL mapping in induced cardiomyocytes", eLife 7:e33480. https://doi.org/10.7554/eLife.33480
+\item Stan Development Team. RStan: the R interface to Stan. https://mc-stan.org
+}
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/ricardovialle/suez}
+  \item \url{https://ricardovialle.github.io/suez/doc/}
+}
 
-* Knowles* DA, Burrows* CK, Blischak JD, Patterson KM, Serie DJ, Norton N, Ober C, Pritchard JK and Gilad Y (2018), "Determining the genetic basis of anthracycline-cardiotoxicity by molecular response QTL mapping in induced cardiomyocytes", eLife
-DOI: https://doi.org/10.1371/journal.pcbi.1002330, PMID: 22241974
-
-* Stan Development Team (2018). RStan: the R interface to Stan. R package version 2.17.3. http://mc-stan.org
 }
