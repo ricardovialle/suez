@@ -45,5 +45,11 @@ check("clear errors: P too large, NA in the condition", grepl("P must be", err(l
       grepl("NA", err(lc(transform(an, condition = replace(condition, 1, NA))))))
 r1 = { set.seed(1); u = .Random.seed; lc(an, P = 3) }
 check("same result whatever the seed, R's random numbers untouched", identical(u, .Random.seed) && { set.seed(2); identical(r1, lc(an, P = 3)) })
+# weak factors, flat likelihood: a different rounding (genes reordered, as with another number of BLAS threads) moves the
+# fit little (rstan's default tolerances: 0.003)
+set.seed(7); L = matrix(rnorm(400), 80) %*% diag(c(.6, .4, .3, .15, .1))
+yf = matrix(rnorm(5000), 1000) %*% t(L) + matrix(rnorm(40000, 0, .7), 1000)[, rep(1:40, each = 2)] + matrix(rnorm(80000, 0, .7), 1000)
+df = max(abs(learn_covariance(yf, an, P = 10)$cov_suez - learn_covariance(yf[sample(1000), ], an, P = 10)$cov_suez))
+check("flat likelihood: the fit does not depend on rounding", df < 6e-4, sprintf("(max |dcov| %.2g)", df))
 cat(fails, "failure(s)\n")
 if (fails > 0) stop(fails, " check(s) failed")

@@ -213,7 +213,7 @@ stopifnot(identical(colnames(counts), samples$sample_id))   <span class="c"># su
 library(edgeR)                                 <span class="c"># TMM-normalized log2 CPM of expressed genes</span>
 dge = DGEList(counts, group = samples$condition)
 dge = dge[filterByExpr(dge), , keep.lib.sizes = FALSE]
-logcpm = cpm(normLibSizes(dge), log = TRUE)</code></pre><figcaption><b>Expression.</b> Columns are samples in the same order as the rows of <code>anno</code>.</figcaption></figure>
+logcpm = cpm(calcNormFactors(dge), log = TRUE)</code></pre><figcaption><b>Expression.</b> Columns are samples in the same order as the rows of <code>anno</code>.</figcaption></figure>
     </div>
     <div class="code-grid">
       <figure><pre><code>anno = data.frame(individual = samples$individual, condition = samples$condition)

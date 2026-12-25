@@ -152,6 +152,19 @@ check("three ancestries: joint df 3, heterogeneity df 2", r3$df_geno[1] == 3 && 
 check("ancestry with < 5 ALT alleles dropped", r3$df_geno[4] == 2 && is.na(r3$beta_anc2[4]) && !is.na(r3$beta_anc0[4]))
 check("ancestry with < 5 REF alleles dropped (collinear with LA)", r3$df_geno[3] == 2 && is.na(r3$beta_anc0[3]) && is.finite(r3$p_geno[3]) && r3$p_geno[3] > 0)
 
+# an ancestry left out by the count rule is left out of the shared models too: p_het and p_interact_het are the nested F tests
+c3 = rep(0:1, length.out = ni); y3c = rbind(gC = y3 + 0.8 * la3$dosage$anc1[4, ] * c3); colnames(y3c) = colnames(Y3)
+la3$dosage$anc2[4, which(la3$hapcount$anc2[4, ] > 0)[1:4]] = 1
+r3c = map_interaction_qtl(y3c, NULL, data.frame(geneid = "gC", chr = "1", left = 1000, right = 1001), snploc[1:4, ],
+                          data.frame(individual = colnames(Y3), condition = c3), normalization_approach = "none",
+                          cisdist = 100, local_ancestry = la3, permutation_approach = "none")
+d3 = data.frame(y = y3c[1, ], c = c3, l0 = la3$hapcount$anc0[4, ], l1 = la3$hapcount$anc1[4, ], g0 = la3$dosage$anc0[4, ], g1 = la3$dosage$anc1[4, ])
+f3 = function(a, b) anova(lm(a, d3), lm(b, d3))[2, "Pr(>F)"]
+ref3 = c(f3(y ~ c + l0 + l1 + I(g0 + g1), y ~ c + l0 + l1 + g0 + g1),
+         f3(y ~ c * (l0 + l1) + g0 + g1 + I((g0 + g1) * c), y ~ c * (l0 + l1 + g0 + g1)))
+dp3 = max(abs(log10(unlist(r3c[4, c("p_het", "p_interact_het")]) / ref3)))
+check("heterogeneity tests stay nested when an ancestry is dropped (lm F tests)", r3c$df_het[4] == 1 && dp3 < 1e-6, sprintf("(max |dlog10 p| %.2g)", dp3))
+
 # third ancestry absent at the locus: the local-ancestry columns are collinear (hapcounts sum to 2); the
 # genotype effects stay identified and equal those of the two-ancestry model
 la4 = sim_la(ni, 2, 4, cbind(rep(0.6, ni), rep(0.4, ni)))

@@ -26,7 +26,7 @@ stopifnot(identical(colnames(counts), samples$sample_id))   # suez matches sampl
 library(edgeR)                                 # TMM-normalized log2 CPM of expressed genes
 dge = DGEList(counts, group = samples$condition)
 dge = dge[filterByExpr(dge), , keep.lib.sizes = FALSE]
-logcpm = cpm(normLibSizes(dge), log = TRUE)
+logcpm = cpm(calcNormFactors(dge), log = TRUE)
 ## @end
 
 ## @ex genotypes
@@ -199,7 +199,7 @@ samples_a = read.delim(adm("samples.tsv"))
 genes_a   = read.delim(adm("genes.tsv"))
 counts_a  = read.delim(adm("counts.tsv.gz"), row.names = 1, check.names = FALSE)
 dge_a = DGEList(counts_a, group = samples_a$condition)
-logcpm_a = cpm(normLibSizes(dge_a[filterByExpr(dge_a), , keep.lib.sizes = FALSE]), log = TRUE)
+logcpm_a = cpm(calcNormFactors(dge_a[filterByExpr(dge_a), , keep.lib.sizes = FALSE]), log = TRUE)
 
 Za = scale(t(la$dosage$AFR + la$dosage$EUR)); grm_a = tcrossprod(Za) / ncol(Za)
 global = colMeans(la$hapcount$AFR) / 2         # AFR fraction per individual

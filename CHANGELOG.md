@@ -20,10 +20,16 @@ Read this before comparing results with 0.5.
   any is NA (except `p_geno` outside local-ancestry mode, which is 1 with an NA effect when the genotype is a combination
   of the condition and covariates), and so are the effects and curves that are not unique. Before, the df could be too large (conservative
   p-values), and in local-ancestry mode a lost interaction likelihood could give p_interact = 0 at SNPs without effect.
-- **`learn_covariance` always gives the same result** for the same input. It starts from the principal components, as was
+- **`learn_covariance` gives the same result** for the same input on the same machine. It starts from the principal components, as was
   intended, instead of a random point, so `set.seed()` is not needed and R's random numbers are not used up. In four
   simulated datasets the likelihood was the same or slightly higher than from random starts, and the covariance differed
-  by less than 0.001.
+  by less than 0.001. Its stopping rule is stricter than rstan's default, because the default stopped early on a flat
+  likelihood and the fit then depended on the number of BLAS threads (up to 0.23 in -log10 p in four
+  simulated datasets, now 0.003 or less). `tol_rel_obj = 1e4, tol_rel_grad = 1e7` restores the old rule,
+  which took about half the time.
+- **`p_het` and `p_interact_het` leave out the same ancestries as the models they are compared with.** With three or more
+  ancestries, one with too few alleles at a SNP was still counted in the shared effect, so the two models were not nested
+  and `p_het` could be 1 for that reason alone. P-values of analyses with two ancestries do not change.
 - **Missing genotypes get the SNP's mean count** over its calls, instead of an SVD reconstruction per gene.
 - Bootstrap draws for a given seed differ from 0.5 (same distribution).
 
@@ -68,7 +74,7 @@ Read this before comparing results with 0.5.
 - The default kernel needs no eigen-decomposition (5x faster at 2,000 samples, 25x at 4,000).
 - With a GRM, genotypes are transformed once for all genes that share them, and the eigen-decomposition uses LAPACK when R
   links an optimised BLAS (4-6x faster with OpenBLAS at 2,000-5,000 samples).
-- `learn_covariance` is up to 3.7x faster from its new start (86 to 23 s with 1,000 samples).
+- `learn_covariance` is up to 3.7x faster from its new start (86 to 23 s with 1,000 samples, before the stricter stopping rule above).
 - Peak memory is up to 78% lower on the benchmark workloads (unchanged on one of them).
 
 #### For pipelines that call internals

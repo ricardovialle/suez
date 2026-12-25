@@ -109,7 +109,8 @@ check("spline condition: df 3, LRT = exact profile-ML LRT, nonlinear G x conditi
 
 # curves: GLS estimates and covariance at the ML variance ratio (reference), evaluated at the grid
 gls_ref = function(UX, Uy, lam) {
-  fit = function(h) { W = 1 / (h * lam + 1 - h); A = crossprod(UX, UX * W); b = solve(A, crossprod(UX, Uy * W))
+  fit = function(h) { W = 1 / (h * lam + 1 - h); if (any(!is.finite(W))) return(list(l = -Inf))   # h = 1, a zero eigenvalue
+    A = crossprod(UX, UX * W); b = solve(A, crossprod(UX, Uy * W))
     s = sum((Uy - UX %*% b)^2 * W) / length(Uy); list(l = -0.5 * length(Uy) * (1 + log(s)) - 0.5 * sum(log(1 / W)), b = drop(b), V = s * solve(A)) }
   hs = seq(0, 1, length.out = 201); v = sapply(hs, function(h) fit(h)$l); i = which.max(v)
   fit(optimize(function(h) fit(h)$l, hs[c(max(1, i - 1), min(201, i + 1))], maximum = TRUE, tol = 1e-12)$maximum)

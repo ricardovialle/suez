@@ -97,6 +97,15 @@ structure is not modelled); expression is modelled as Gaussian after per-gene qu
 count model); p-values are per SNP (apply your own gene-level correction, e.g. Bonferroni within gene, then
 FDR across genes); step 1's covariance is N x N, so memory grows with the square of the number of samples.
 
+In simulations with repeated donors, these cases gave too many false positives at p < 0.05:
+
+- **Related donors without a GRM.** The eQTL test gave about 8%. A GRM brought it back to 5%, either as
+  `kinship_matrix` in step 1 or in the `sample_kernel`. A covariance learned without a kinship matrix does not correct it.
+- **Residual variance that differs between conditions.** The interaction test gave about 6%, and a learned covariance did
+  not correct it.
+- **Single cells as samples when donors respond differently to the condition.** The interaction test gave about 10%.
+  Use one pseudobulk value per donor and condition instead, which gave 5%.
+
 ## Installation
 
 ```r
@@ -106,6 +115,8 @@ pak::pak("ricardovialle/suez")
 
 suez runs on macOS and Linux (on Windows, use WSL2). You need a C++17 compiler (Xcode command line tools on macOS,
 g++ or clang on Linux).
+If your `~/.R/Makevars` sets `CXX17FLAGS`, include `-O2` in it. That line replaces R's own flags, and without
+optimisation suez runs many times slower (18x in one test).
 The Stan model compiles during installation, which takes about a minute. Dependencies, including
 rstan / StanHeaders >= 2.26, are installed automatically.
 
@@ -159,12 +170,13 @@ head(res[order(res$p_interact), c("gene", "cis_snp", "p_geno", "p_interact", "be
 
 ```
       gene cis_snp      p_geno   p_interact  beta_geno   se_geno
-1    gene1    snp1 0.009002835 6.842514e-06 0.34404047 0.1272305
-121 gene13  snp121 0.084734535 2.317562e-03 0.20464411 0.1168735
-103 gene11  snp103 0.659397957 1.058115e-02 0.04833453 0.1087376
+1    gene1    snp1 0.008998952 6.829655e-06 0.34407157 0.1272342
+121 gene13  snp121 0.084700315 2.314799e-03 0.20469306 0.1168883
+103 gene11  snp103 0.659233980 1.057095e-02 0.04836078 0.1087407
 ```
 
-The planted response eQTL, `gene1` / `snp1`, has the smallest interaction p-value.
+The planted response eQTL, `gene1` / `snp1`, has the smallest interaction p-value. The numbers are from macOS; the last digits differ on
+other systems.
 
 ## Inputs
 
@@ -197,8 +209,7 @@ It returns a list:
   `map_interaction_qtl()` as `sample_kernel`.
 - `optimized_fit`: the `rstan::optimizing` result. `optimized_fit$par$s` holds the fitted variances of
   the noise, same-individual and kinship components; `optimized_fit$par$s_adjustable` holds those of the
-  latent factors. Check `optimized_fit$return_code == 0` (a warning is printed otherwise; pass a larger
-  `iter =` to give the optimizer more iterations).
+  latent factors. Check `optimized_fit$return_code == 0` (a warning is printed otherwise).
 
 ## Step 2: `map_interaction_qtl()`
 
@@ -386,7 +397,10 @@ library(doMC); registerDoMC(8)                      # macOS / Linux (forked proc
 
 Without a registered backend, genes run one at a time (with a `foreach` warning). Each gene draws its own
 random seed from your R session, so with `set.seed()` before each call the results are the same for any number of cores
-and either backend. `learn_covariance()` uses no random numbers and always gives the same result. For genome-wide runs on a cluster, you can also split genes across jobs (e.g. by
+and either backend. `learn_covariance()` uses no random numbers and
+gives the same result on the same machine. Another platform or number of BLAS threads (e.g. `OPENBLAS_NUM_THREADS`) changes
+its rounding, and so the covariance and p-values slightly. It also changes the bootstrap columns for a given seed (same
+distribution), so keep the number of BLAS threads fixed when results must be identical. For genome-wide runs on a cluster, you can also split genes across jobs (e.g. by
 chromosome) by subsetting `geneloc`.
 
 Each gene can also use several threads (not in local-ancestry mode), `options(suez.threads = n)` (or the environment variable
@@ -403,7 +417,8 @@ memory, e.g. `options(suez.rotate_mem = 5e8)`. suez decides by itself when the s
 Rough timings of suez 0.6.0 on an Apple M5 (one core, bootstrap on, R's reference BLAS/LAPACK). Step 2 runs about 40,000
 tests per second with 400 samples and the default kernel, 5,200 with 4,000 samples, 12,500 with a GRM, 10 covariates and
 850 samples, and 1,900 with a dense GRM at 2,000 samples. The time does not grow with the number of covariates. Step 1
-depends on the number of samples (about 3 s at 400, 25 s at 1,000), not on the number of genes. With 8 forked workers
+depends on the number of samples and on the data (about 30 s at 400 and several minutes at 1,000 in one simulated
+dataset), not on the number of genes. With 8 forked workers
 expect about 4x on Apple silicon (its efficiency cores are slower). For an explicit `sample_kernel`, the eigen-decomposition
 uses LAPACK through R when R links an optimised BLAS/LAPACK (OpenBLAS, MKL, Accelerate/vecLib, BLIS,
 FlexiBLAS, ATLAS) and Eigen's solver otherwise; `options(suez.eigen_solver = "eigen")` or `"lapack"` forces

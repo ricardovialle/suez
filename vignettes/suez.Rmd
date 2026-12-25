@@ -39,10 +39,10 @@ stopifnot(identical(colnames(counts), samples$sample_id))   # suez matches sampl
 
 Keep genes with enough reads using `edgeR::filterByExpr`, then compute TMM-normalized log2 CPM.
 
-```{r expression}
+```{r expression, message = FALSE}
 dge = DGEList(counts, group = samples$condition)
 dge = dge[filterByExpr(dge), , keep.lib.sizes = FALSE]
-dge = normLibSizes(dge)                          # TMM (calcNormFactors in edgeR < 4)
+dge = calcNormFactors(dge)                       # TMM (normLibSizes in edgeR >= 4)
 logcpm = cpm(dge, log = TRUE)
 dim(logcpm)
 ```
@@ -193,7 +193,7 @@ FLARE), and run Tractor's `extract_tracts.py`. The example cohort is simulated: 
 individuals (AFR/EUR, about 75% AFR) in two conditions, 80 genes, with AFR-only, EUR-only and shared eQTLs
 and AFR-only response eQTLs.
 
-```{r la-input}
+```{r la-input, message = FALSE}
 adm = function(f) ext(file.path("admixed", f))
 la = read_tractor(sub("\\.anc0\\.dosage\\.txt\\.gz$", "", adm("cohort.anc0.dosage.txt.gz")),
                   ancestry_names = c("AFR", "EUR"))     # anc0, anc1 as in the local-ancestry calls
@@ -202,7 +202,7 @@ samples_a = read.delim(adm("samples.tsv"))
 genes_a = read.delim(adm("genes.tsv"))
 counts_a = read.delim(adm("counts.tsv.gz"), row.names = 1, check.names = FALSE)
 dge_a = DGEList(counts_a, group = samples_a$condition)
-logcpm_a = cpm(normLibSizes(dge_a[filterByExpr(dge_a), , keep.lib.sizes = FALSE]), log = TRUE)
+logcpm_a = cpm(calcNormFactors(dge_a[filterByExpr(dge_a), , keep.lib.sizes = FALSE]), log = TRUE)
 ```
 
 Keep the GRM in step 1: it accounts for relatedness and does not absorb ancestry-specific effects. Global

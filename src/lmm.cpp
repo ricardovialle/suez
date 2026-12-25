@@ -815,12 +815,13 @@ static bool standardize(Eigen::Ref<VectorXd> x, double& sd) {
 // V (optional): the full covariance of beta, NA in the rows / columns of dropped columns.
 static void wald(const Profile& P, VectorXd& beta, VectorXd& se, MatrixXd* V = nullptr) {
   const int m = P.A.rows(); PinvLDLT L; L.compute(P.A); const std::vector<int> k = L.kept(); const int nk = k.size();
-  beta = se = VectorXd::Constant(m, NA_REAL);
+  beta = se = VectorXd::Constant(m, NA_REAL); if (V) V->setConstant(m, m, NA_REAL);
+  if (!nk) return;   // nothing to invert
   MatrixXd Ak(nk, nk); VectorXd rk(nk);
   for (int i = 0; i < nk; ++i) { rk[i] = P.rhs[k[i]]; for (int j = 0; j < nk; ++j) Ak(i, j) = P.A(k[i], k[j]); }
   const MatrixXd Vb = (Ak / P.s).inverse(); const VectorXd b = Vb * (rk / P.s);
   for (int i = 0; i < nk; ++i) { beta[k[i]] = b[i]; se[k[i]] = std::sqrt(Vb(i, i)); }
-  if (V) { V->setConstant(m, m, NA_REAL); for (int i = 0; i < nk; ++i) for (int j = 0; j < nk; ++j) (*V)(k[i], k[j]) = Vb(i, j); }
+  if (V) for (int i = 0; i < nk; ++i) for (int j = 0; j < nk; ++j) (*V)(k[i], k[j]) = Vb(i, j);
 }
 
 // Rotated term columns made lazily in rotate_all's fixed 256-column chunks (bit-identical to rotate_all on all
@@ -1332,7 +1333,7 @@ extern "C" SEXP suez_la_rank(SEXP C_, SEXP Ls_, SEXP Gs_, SEXP Gsum_) {
     }
     if (q == 0) r1 = r1c = B.r;
     { Basis b(N, r0 + 1); b.Q.leftCols(r0) = B.Q.leftCols(r0); b.r = r0; dropS(s, 0) = !b.add(col({T - 1, 0})); }
-    if (q) {   // G_sum x C as fitted (C not centred): G_sum itself is not in M1c when an ancestry's G is left out
+    if (q) {   // G_sum x C as fitted (C not centred)
       Basis b(N, r1c + q); b.Q.leftCols(r1c) = B.Q.leftCols(r1c); b.r = r1c;
       for (int j = 1; j < f; ++j) dropS(s, j) = !b.add(col({T - 1, j}) + shift[j - 1] * x.col(T - 1));
     }

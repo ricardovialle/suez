@@ -6,7 +6,7 @@
 #' @param kinship_matrix Representing relatedness between individuals. Optional.
 #' @param same_ind_initial_weight Initialization.
 #' @param kinship_matrix_initial_weight Initialization.
-#' @param ... passed to rstan::optimizing
+#' @param ... passed to rstan::optimizing (e.g. `iter`, `tol_rel_obj`)
 #'
 #' @details Model, per gene: y = X b + e, e ~ N(0, s_noise I + s_ind SameInd + s_kin Kinship +
 #' sum_p s_p x_p x_p'), X = model.matrix(~condition). The variances and latent factors (unit vectors
@@ -15,8 +15,11 @@
 #' variance along X) as N-dimensional data. A same-condition kernel lies in the span of X, so it has no
 #' variance left to model and is not a component.
 #'
-#' The optimizer starts from the principal components of the contrasts, so the same input always gives the same fit;
-#' no `set.seed()` is needed.
+#' The optimizer starts from the principal components of the contrasts, so no `set.seed()` is needed. The same input gives
+#' the same fit on the same machine. Another platform or number of BLAS threads changes the rounding, and with it the
+#' covariance slightly. The stopping rule (`tol_rel_obj = 100`, `tol_rel_grad = 1e5`, `iter = 10000`) is stricter than
+#' rstan's to keep that small; all three can be changed through `...`. rstan's
+#' return code is 0 also when `iter` runs out, so a small `iter` stops early without a warning.
 #'
 #' @return list: `cov_suez` (samples x samples), the latent-factor, same-individual and kinship parts
 #' of the covariance (no isotropic noise: pass it as `sample_kernel` to [map_interaction_qtl]), and
@@ -70,11 +73,13 @@ learn_covariance = function(input, anno, kinship_matrix=NULL, P=20, same_ind_ini
 
   init=list( s_adjustable=array(sinit[1:P], P), s=variance_component_weights, x_adjustable=x_adjustable )
 
-  args = utils::modifyList(list(seed = 1), list(...))   # every start value is given: the seed changes nothing
+  # Every start value is given: the seed changes nothing. rstan's default tolerances (1e4, 1e7) stop early on a flat
+  # likelihood, at a point that depends on rounding, so on the number of BLAS threads.
+  args = utils::modifyList(list(seed = 1, tol_rel_obj = 100, tol_rel_grad = 1e5, iter = 10000), list(...))
   optimized_fit=do.call(rstan::optimizing, c(list(stanmodels$suez_step_1, data=dat, init=init, as_vector=F), args))
   if (optimized_fit$return_code != 0)
     warning("rstan::optimizing did not report convergence (return code ", optimized_fit$return_code,
-            "); consider more iterations (iter = ...).", call. = FALSE)
+            "); check the input, or change the tolerances (tol_rel_obj = ...).", call. = FALSE)
 
   names(optimized_fit$par$s) = names(variance_components)
 

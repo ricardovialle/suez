@@ -27,7 +27,7 @@ learn_covariance(
 
 \item{kinship_matrix_initial_weight}{Initialization.}
 
-\item{...}{passed to rstan::optimizing}
+\item{...}{passed to rstan::optimizing (e.g. \code{iter}, \code{tol_rel_obj})}
 }
 \value{
 list: \code{cov_suez} (samples x samples), the latent-factor, same-individual and kinship parts
@@ -45,6 +45,9 @@ condition effects are removed exactly, without treating the regression residuals
 variance along X) as N-dimensional data. A same-condition kernel lies in the span of X, so it has no
 variance left to model and is not a component.
 
-The optimizer starts from the principal components of the contrasts, so the same input always gives the same fit;
-no \code{set.seed()} is needed.
+The optimizer starts from the principal components of the contrasts, so no \code{set.seed()} is needed. The same input gives
+the same fit on the same machine. Another platform or number of BLAS threads changes the rounding, and with it the
+covariance slightly. The stopping rule (\code{tol_rel_obj = 100}, \code{tol_rel_grad = 1e5}, \code{iter = 10000}) is stricter than
+rstan's to keep that small; all three can be changed through \code{...}. rstan's
+return code is 0 also when \code{iter} runs out, so a small \code{iter} stops early without a warning.
 }

@@ -81,7 +81,7 @@ std_cols = function(M) {   # centre and scale; a constant column becomes 0 (= te
 # Models (terms added to the condition/covariate design X0, per SNP):
 #   M0  LA                        M1c LA + G + LA x C
 #   M1  LA + G_1..G_k             M2  M1c + G_1..G_k x C
-#   M1s LA + (G_1 + ... + G_k)    M2s M1c + (G_1 + ... + G_k) x C
+#   M1s LA + (G_1 + ... + G_k)    M2s M1c + (G_1 + ... + G_k) x C   (sums over the ancestries tested at the SNP)
 # LA = haplotype counts of the first k-1 ancestries, G_a = ALT dosage on ancestry-a haplotypes.
 # X0 projected out: U, lambda from kernel_eigen(K, X0) and UX0 with no columns. curve_at then also needs that eig, made
 # with curve_cols = ncol(C), and the gene's unrotated y (mu_curve_*).
@@ -100,7 +100,7 @@ la_gene = function(gene, D, H, anno, C, U, lambda, Uy, UX0, boot, maf_threshold,
   if (!is.matrix(present)) present = matrix(present, nrow = 1)
   Gs = lapply(seq_len(k), function(a) { g = t(D[[a]][, ind, drop = FALSE]); g[, !present[, a]] = 0; g })   # samples x S
   Ls = lapply(H[-k], function(m) t(m[, ind, drop = FALSE]))
-  Gsum = t(Reduce(`+`, D)[, ind, drop = FALSE])
+  Gsum = Reduce(`+`, Gs)   # the same ancestries as Gs: M1s and M2s stay nested in M1 and M2
 
   iLAc = iGc = iGsc = integer(0)
   cols = list(); idx = function(x) { n0 = length(cols); cols <<- c(cols, x); n0 + seq_along(x) - 1L }
