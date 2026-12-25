@@ -134,7 +134,8 @@ check("la_gene: curve_at without the projected basis is refused", grepl("curve_c
 
 # ---- 4
 for (kn in c("GRM", "default")) {
-  z = lapply(c(TRUE, FALSE), function(pc) run(cond, if (kn == "GRM") K1, FALSE, cv. = cbind(cv, G[2, ind]), project_covariates = pc))
+  z = lapply(c(TRUE, FALSE), function(pc) run(cond, if (kn == "GRM") K1, FALSE, cv. = cbind(if (pc) cv else cv[, -13], G[2, ind]),   # FALSE: no collinear covariates
+    project_covariates = pc))
   check(sprintf("SNP in the covariates (%s kernel): absent term, the others tested", kn), all(sapply(z, function(r)
     abs(r$p_geno[2] - 1) < 1e-6 && is.na(r$beta_geno[2]) && !anyNA(r[-2, c("p_geno", "p_interact", "beta_geno")]))) && is.finite(z[[1]]$p_interact[2]))
   zl = run(cond, if (kn == "GRM") K1, TRUE, cv. = cbind(cv, la$dosage$A[2, ind]))
