@@ -1,0 +1,50 @@
+== Machine
+CPU(s): 8
+Thread(s) per core: 2
+Core(s) per socket: 4
+Model name: Intel(R) Xeon(R) CPU @ 2.80GHz
+Hypervisor vendor: KVM
+Virtualization type: full
+L3 cache: 33792K
+RAM 63 GB
+PRETTY_NAME="CentOS Stream 8"
+Linux 4.18.0-383.el8.x86_64
+A virtual machine in the cloud; the 8 CPUs are 4 physical cores with 2 threads each. No GPU.
+
+== suez
+suez 0.6.0, commit 65bb05f (lib/fix); before the fix: lib/cur, commit e3ac4db, see suez_before_after_fix.tsv
+g++ (GCC) 8.5.0 20210514 (Red Hat 8.5.0-20)
+compiled with -O2 (a Makevars of the account had removed R's default -O2)
+R version 4.1.2 (2021-11-01) 
+BLAS/LAPACK: libopenblasp-r0.3.15.so 3.9.0 
+suez 0.6.0 
+rstan 2.32.7 
+StanHeaders 2.39.1.1 
+RcppEigen 0.3.4.0.2 
+Rcpp 1.1.2 
+RcppArmadillo 15.2.4.1 
+data.table 1.18.2.1 
+doMC 1.3.8 
+lme4 1.1.35.1 
+lmerTest 3.2.1 
+pbkrtest 0.5.2 
+readr 2.2.0 
+limma 3.50.3 
+genio 1.1.2 
+peer 1.4.1 
+
+== Other tools
+mmQTL 1.5.0 (MMQTL26), md5 ba48a86f5aeba30e1250db4cd395ee08
+mmQTL of github.com/RajLabMSSM/mmQTL-pipeline 3ea1ee0: MMQTL26_DAK md5 641d45461a8757ec34ea0301f5a432d1, MMQTL26a md5 b8c83d37765fc36874a9c9236e42a14a
+GEMMA 0.98.5 (2021-08-25) by Xiang Zhou, Pjotr Prins and team (C) 2012-2021
+FaST-LMM: Python, 3.11.18, fastlmm 1.1.0, pysnptools 1.1.0, numpy 2.4.6, scipy 1.17.1
+tensorQTL (CPU): Python, 3.11.12, tensorqtl 1.0.10, torch 2.6.0, numpy 1.26.4, pandas 2.2.3
+QTLtools 1.3.1-25-g6e49f85f20
+SAIGE-QTL 0.3.6.1, image wzhou88/saigeqtl:latest, md5 of the .sif 67ed42618fdaf1770bba00e2aa1f13ae
+CASTIE 0.2.5.9, image yijia0802/castie:Latest, md5 of the .sif 0b6df6413a21ae66f9537276b692f6bc
+Tractor run_tractor.R 1.4.0, commit 2860728
+singularity-ce version 4.4.2-1.el8
+PLINK v1.90b6.26 64-bit (2 Apr 2022)
+PLINK v2.0.0-a.6.9LM 64-bit Intel (29 Jan 2025)
+
+Threads in run_timings.sh: OMP, OPENBLAS and MKL = 1; tensorQTL: torch threads = cores.

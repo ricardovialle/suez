@@ -1,0 +1,54 @@
+scenario	covariates	quantity	n_snps	n_values	na_mismatch	max_abs_diff	note
+LA2_one	none	beta	7226	14452	0	4.99994784020075e-07	official output, rounded to 6 decimals: 5e-7 expected
+LA2_one	none	se	7226	14452	0	4.99967591289785e-05	official output, rounded to 4 decimals: 5e-5 expected
+LA2_one	none	p (-log10)	7226	14452	0	4.72955008490317e-14	official output, not rounded
+LA2_one	none	p (relative)	7226	14452	0	1.08690834110803e-13	suez / official - 1
+LA2_one	none	beta	7226	14452	0	2.76445533131664e-14	lm(), not rounded
+LA2_one	none	se	7226	14452	0	8.65973959207622e-15	lm(), not rounded
+LA2_one	none	af	10000	18634	1366	4.98910675023057e-07	all SNPs in both; official uses every donor in the files, rounded to 6 decimals
+LA2_one	none	laprop	10000	18634	1366	3.33333333046859e-07	all SNPs in both; as af
+LA2_one	none	af	10000	18634	1366	6.66133814775094e-16	all SNPs in suez, from the donors with a phenotype
+LA2_one	none	tractor_lm p (-log10)	10000	17879	0	3.99680288865056e-15	all SNPs: Tractor's model in run_la.R against the official output
+LA2_one	none	tractor_lm beta	10000	17879	0	4.99994790015279e-07	as above, rounded
+LA2_one	none	LA coefficient	10000	10000	0	4.9993235699819e-07	official LAeff against lm: hapcount of the first k-1 ancestries, last one as reference (not reported by suez)
+LA2_one	none	LA p (-log10)	10000	10000	0	5.32907051820075e-15	as above
+LA2_one	cov	beta	7226	14452	0	4.99974756984489e-07	official output, rounded to 6 decimals: 5e-7 expected
+LA2_one	cov	se	7226	14452	0	4.99938359370122e-05	official output, rounded to 4 decimals: 5e-5 expected
+LA2_one	cov	p (-log10)	7226	14452	0	2.8421709430404e-14	official output, not rounded
+LA2_one	cov	p (relative)	7226	14452	0	6.55031584528842e-14	suez / official - 1
+LA2_one	cov	beta	7226	14452	0	1.96509475358653e-14	lm(), not rounded
+LA2_one	cov	se	7226	14452	0	4.6074255521944e-15	lm(), not rounded
+LA2_one	cov	af	10000	18634	1366	4.98910675023057e-07	all SNPs in both; official uses every donor in the files, rounded to 6 decimals
+LA2_one	cov	laprop	10000	18634	1366	3.33333333046859e-07	all SNPs in both; as af
+LA2_one	cov	af	10000	18634	1366	6.66133814775094e-16	all SNPs in suez, from the donors with a phenotype
+LA2_one	cov	tractor_lm p (-log10)	10000	17879	0	4.32986979603811e-15	all SNPs: Tractor's model in run_la.R against the official output
+LA2_one	cov	tractor_lm beta	10000	17879	0	4.99974756984489e-07	as above, rounded
+LA2_one	cov	LA coefficient	10000	10000	0	4.99943370299572e-07	official LAeff against lm: hapcount of the first k-1 ancestries, last one as reference (not reported by suez)
+LA2_one	cov	LA p (-log10)	10000	10000	0	4.44089209850063e-15	as above
+LA3_one	none	beta	2781	8343	0	4.99982828000567e-07	official output, rounded to 6 decimals: 5e-7 expected
+LA3_one	none	se	2781	8343	0	4.99891511370754e-05	official output, rounded to 4 decimals: 5e-5 expected
+LA3_one	none	p (-log10)	2781	8343	0	7.32747196252603e-14	official output, not rounded
+LA3_one	none	p (relative)	2781	8343	0	1.68753899743024e-13	suez / official - 1
+LA3_one	none	beta	2781	8343	0	4.57411886145565e-14	lm(), not rounded
+LA3_one	none	se	2781	8343	0	1.21014309684142e-14	lm(), not rounded
+LA3_one	none	af	10000	27375	2625	0.094118	all SNPs in both; official uses every donor in the files, rounded to 6 decimals
+LA3_one	none	laprop	10000	27375	2625	0.00850541379310299	all SNPs in both; as af
+LA3_one	none	af	10000	27375	2625	6.66133814775094e-16	all SNPs in suez, from the donors with a phenotype
+LA3_one	none	tractor_lm p (-log10)	10000	24749	0	4.44089209850063e-15	all SNPs: Tractor's model in run_la.R against the official output
+LA3_one	none	tractor_lm beta	10000	24749	0	4.99982828000567e-07	as above, rounded
+LA3_one	none	LA coefficient	10000	20000	0	4.99973475009963e-07	official LAeff against lm: hapcount of the first k-1 ancestries, last one as reference (not reported by suez)
+LA3_one	none	LA p (-log10)	10000	20000	0	4.32986979603811e-15	as above
+LA3_one	cov	beta	2781	8343	0	4.99993729200648e-07	official output, rounded to 6 decimals: 5e-7 expected
+LA3_one	cov	se	2781	8343	0	4.99657085439864e-05	official output, rounded to 4 decimals: 5e-5 expected
+LA3_one	cov	p (-log10)	2781	8343	0	2.30926389122033e-14	official output, not rounded
+LA3_one	cov	p (relative)	2781	8343	0	5.27355936696949e-14	suez / official - 1
+LA3_one	cov	beta	2781	8343	0	2.02060590481779e-14	lm(), not rounded
+LA3_one	cov	se	2781	8343	0	5.10702591327572e-15	lm(), not rounded
+LA3_one	cov	af	10000	27375	2625	0.094118	all SNPs in both; official uses every donor in the files, rounded to 6 decimals
+LA3_one	cov	laprop	10000	27375	2625	0.00850541379310299	all SNPs in both; as af
+LA3_one	cov	af	10000	27375	2625	6.66133814775094e-16	all SNPs in suez, from the donors with a phenotype
+LA3_one	cov	tractor_lm p (-log10)	10000	24749	0	7.105427357601e-15	all SNPs: Tractor's model in run_la.R against the official output
+LA3_one	cov	tractor_lm beta	10000	24749	0	4.99993729499021e-07	as above, rounded
+LA3_one	cov	LA coefficient	10000	20000	0	4.99997210967607e-07	official LAeff against lm: hapcount of the first k-1 ancestries, last one as reference (not reported by suez)
+LA3_one	cov	LA p (-log10)	10000	20000	0	3.99680288865056e-15	as above
+LA3_one	cov	beta, ancestry order reversed	10000	19305	0	2.1316282072803e-14	suez against suez: another reference ancestry

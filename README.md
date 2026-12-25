@@ -105,6 +105,11 @@ In simulations with repeated donors, these cases gave too many false positives a
   not correct it.
 - **Single cells as samples when donors respond differently to the condition.** The interaction test gave about 10%.
   Use one pseudobulk value per donor and condition instead, which gave 5%.
+- **Few donors with local ancestry.** With 20 to 40 donors and repeated samples, the per-ancestry eQTL p-values gave about
+  6 to 7.5%. The interaction p-values stayed close to 5%.
+
+[bench/mixed_models](bench/mixed_models) compares suez with mmQTL, SAIGE-QTL, GEMMA, FaST-LMM, QTLtools, tensorQTL and
+Tractor on simulated data, and says where another tool is the better choice.
 
 ## Installation
 
@@ -280,6 +285,19 @@ individuals: for a condition that varies between individuals, null lambda was ab
 
 ```r
 readr::write_tsv(res, "suez_results.tsv.gz")
+```
+
+### Testing for an effect in any condition
+
+`p_geno` tests the average effect, so it can miss an eQTL that is active in one condition only. The log-likelihoods also give
+a test for an effect in any condition (standard mode, not local ancestry). It finds more condition-specific eQTLs and fewer shared ones.
+
+```r
+X0  = model.matrix(~ condition, anno)               # add the covariates here if you used any
+m   = nrow(X0) - qr(X0)$rank
+df  = 1 + res$df_interact
+lr  = pmax(0, 2 * (res$l_interact - res$l0))
+res$p_any = pf(expm1(lr / m) * (m - df) / df, df, m - df, lower.tail = FALSE)
 ```
 
 ### Calibrating interaction p-values with the bootstrap

@@ -1,0 +1,613 @@
+suez 0.6.0, R version 4.1.2 (2021-11-01) -- "Bird Hippie", g++ (GCC) 8.5.0 20210514 (Red Hat 8.5.0-20), /usr/lib64/libopenblasp-r0.3.15.so
+== tests (2026-12-24 23:16)
+blas1 input_checks: exit 0, 23 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas1 learn_covariance_checks: exit 0, 11 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas1 local_ancestry_checks: exit 0, 21 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas1 model_checks: exit 1, 5 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas1 projection_checks: exit 0, 27 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas1 model_checks_guarded: exit 0, 33 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas8 input_checks: exit 0, 23 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas8 learn_covariance_checks: exit 0, 11 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas8 local_ancestry_checks: exit 0, 21 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas8 model_checks: exit 1, 5 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas8 projection_checks: exit 0, 27 PASS, 0 FAIL, 0 sanitizer/assertion reports
+blas8 model_checks_guarded: exit 0, 33 PASS, 0 FAIL, 0 sanitizer/assertion reports
+== assert (2026-12-25 01:45)
+build assert: ok
+  compiler warnings from lmm.cpp / init.cpp: 10
+assert input_checks: exit 0, 23 PASS, 0 FAIL, 0 sanitizer/assertion reports
+assert learn_covariance_checks: exit 0, 11 PASS, 0 FAIL, 0 sanitizer/assertion reports
+assert local_ancestry_checks: exit 0, 21 PASS, 0 FAIL, 0 sanitizer/assertion reports
+assert model_checks: exit 1, 5 PASS, 0 FAIL, 0 sanitizer/assertion reports
+assert projection_checks: exit 0, 27 PASS, 0 FAIL, 0 sanitizer/assertion reports
+assert model_checks_guarded: exit 0, 33 PASS, 0 FAIL, 0 sanitizer/assertion reports
+== asan (2026-12-24 23:20)
+build asan: ok
+  compiler warnings from lmm.cpp / init.cpp: 0
+asan input_checks: exit 0, 23 PASS, 0 FAIL, 3 sanitizer/assertion reports
+asan learn_covariance_checks: exit 0, 11 PASS, 0 FAIL, 0 sanitizer/assertion reports
+asan local_ancestry_checks: exit 0, 21 PASS, 0 FAIL, 0 sanitizer/assertion reports
+asan model_checks: exit 1, 5 PASS, 0 FAIL, 0 sanitizer/assertion reports
+asan projection_checks: exit 0, 27 PASS, 0 FAIL, 3 sanitizer/assertion reports
+asan model_checks_guarded: exit 0, 33 PASS, 0 FAIL, 0 sanitizer/assertion reports
+== check (2026-12-25 00:42)
+R CMD build: FAILED
+* creating vignettes ... ERROR
+--- re-building ‘suez.Rmd’ using rmarkdown
+
+Quitting from suez.Rmd:42-48 [expression]
+--
+<error/rlang_error>
+Error in `normLibSizes()`:
+! could not find function "normLibSizes"
+R CMD build --no-build-vignettes: ok
+R CMD check --no-manual: exit 1
+* checking installed package size ... NOTE
+* checking for GNU extensions in Makefiles ... NOTE
+* checking for portable use of $(BLAS_LIBS) and $(LAPACK_LIBS) ... WARNING
+* checking files in ‘vignettes’ ... WARNING
+ ERROR
+* checking package vignettes in ‘inst/doc’ ... WARNING
+ ERROR
+* checking re-building of vignette outputs ... NOTE
+Status: 2 ERRORs, 3 WARNINGs, 3 NOTEs
+copy with both fixes: R CMD build exit 0
+copy with both fixes: R CMD check --no-manual exit 0
+* checking installed package size ... NOTE
+* checking for GNU extensions in Makefiles ... NOTE
+* checking for portable use of $(BLAS_LIBS) and $(LAPACK_LIBS) ... WARNING
+Status: 1 WARNING, 2 NOTEs
+== docs (2026-12-25 00:18)
+README quick start, printed table: different
+2,4c2,4
+< 1    gene1    snp1 0.009002835 6.842514e-06 0.34404047 0.1272305
+< 121 gene13  snp121 0.084734535 2.317562e-03 0.20464411 0.1168735
+< 103 gene11  snp103 0.659397957 1.058115e-02 0.04833453 0.1087376
+---
+> 1    gene1    snp1 0.009001116 6.838442e-06 0.34405034 0.1272309
+> 121 gene13  snp121 0.084733777 2.313897e-03 0.20466583 0.1168856
+> 103 gene11  snp103 0.659380991 1.057258e-02 0.04833972 0.1087435
+vignette, printed output (this edgeR: 3.36.0):
+13,17c13,17
+< ENSG00000000121 ENSG00000000121 rs1001195 8.834535e-18 4.682304e-16
+< ENSG00000000151 ENSG00000000151 rs1001491 1.712311e-15 9.760173e-14
+< ENSG00000000021 ENSG00000000021 rs1000188 9.872007e-15 5.923204e-13
+< ENSG00000000084 ENSG00000000084 rs1000824 2.478026e-14 1.486816e-12
+< ENSG00000000291 ENSG00000000291 rs1002881 2.894013e-13 1.794288e-11
+---
+> ENSG00000000121 ENSG00000000121 rs1001195 8.834258e-18 4.682157e-16
+> ENSG00000000151 ENSG00000000151 rs1001491 1.711703e-15 9.756707e-14
+> ENSG00000000021 ENSG00000000021 rs1000188 9.872066e-15 5.923240e-13
+> ENSG00000000084 ENSG00000000084 rs1000824 2.472154e-14 1.483292e-12
+> ENSG00000000291 ENSG00000000291 rs1002881 2.894254e-13 1.794437e-11
+19,23c19,23
+< ENSG00000000121 1.123753e-13
+< ENSG00000000151 1.171221e-11
+< ENSG00000000021 4.738563e-11
+< ENSG00000000084 8.920894e-11
+< ENSG00000000291 8.612582e-10
+---
+> ENSG00000000121 1.123718e-13
+> ENSG00000000151 1.170805e-11
+> ENSG00000000021 4.738592e-11
+> ENSG00000000084 8.899755e-11
+> ENSG00000000291 8.613298e-10
+25c25
+< 0.9872051 1.0448552
+---
+> 0.9872725 1.0450562 
+vignette, printed output with the learned covariances of the macOS run (step 2 only):
+  identical
+full precision against the macOS run, README:
+  /s: max |diff| 8.4e-07 (largest value 0.65)
+  /s_factors: max |diff| 0.0035 (largest value 7.8)
+  /cov: max |diff| 0.00044 (largest value 1.1)
+  /res: 200 and 200 rows, 200 in common; columns only on one side: 
+    l0                 max |diff| 0.011, rows > 1e-6: 200, NA on one side: 0
+    l_geno             max |diff| 0.011, rows > 1e-6: 200, NA on one side: 0
+    l_interact         max |diff| 0.011, rows > 1e-6: 200, NA on one side: 0
+    -log10 p_geno      max |diff| 0.00076, rows > 1e-6: 198, NA on one side: 0
+    -log10 p_interact  max |diff| 0.00098, rows > 1e-6: 199, NA on one side: 0
+    beta_geno          max |diff| 0.00013, rows > 1e-6: 190, NA on one side: 0
+    se_geno            max |diff| 1.8e-05, rows > 1e-6: 151, NA on one side: 0
+    l_boot_geno        max |diff| 4, rows > 1e-6: 200, NA on one side: 0
+    l_boot_interact    max |diff| 4, rows > 1e-6: 200, NA on one side: 0
+vignette:
+  /logcpm: max |diff| 2.7e-15 (largest value 19)
+  /logcpm_a: max |diff| 5.3e-15 (largest value 21)
+  /res: 13801 and 13801 rows, 13801 in common; columns only on one side: 
+    l0                 max |diff| 0.004, rows > 1e-6: 13801, NA on one side: 0
+    l_geno             max |diff| 0.0048, rows > 1e-6: 13778, NA on one side: 0
+    l_interact         max |diff| 0.005, rows > 1e-6: 13780, NA on one side: 0
+    -log10 p_geno      max |diff| 0.0013, rows > 1e-6: 13515, NA on one side: 0
+    -log10 p_interact  max |diff| 0.001, rows > 1e-6: 13456, NA on one side: 0
+    beta_geno          max |diff| 0.00015, rows > 1e-6: 11701, NA on one side: 0
+    se_geno            max |diff| 1.2e-05, rows > 1e-6: 2667, NA on one side: 0
+    l_boot_geno        max |diff| 7.9, rows > 1e-6: 13801, NA on one side: 0
+    l_boot_interact    max |diff| 8.6, rows > 1e-6: 13801, NA on one side: 0
+  /res_a: 1200 and 1200 rows, 1200 in common; columns only on one side: 
+    l0                 max |diff| 0.14, rows > 1e-6: 1200, NA on one side: 0
+    l_geno             max |diff| 0.15, rows > 1e-6: 1200, NA on one side: 0
+    l_geno_shared      max |diff| 0.14, rows > 1e-6: 1200, NA on one side: 0
+    l_interact_null    max |diff| 0.15, rows > 1e-6: 1200, NA on one side: 0
+    l_interact         max |diff| 0.15, rows > 1e-6: 1200, NA on one side: 0
+    l_interact_shared  max |diff| 0.15, rows > 1e-6: 1200, NA on one side: 0
+    -log10 p_geno      max |diff| 0.014, rows > 1e-6: 1192, NA on one side: 0
+    -log10 p_het       max |diff| 0.01, rows > 1e-6: 1185, NA on one side: 0
+    -log10 p_interact  max |diff| 0.0077, rows > 1e-6: 1186, NA on one side: 0
+    -log10 p_interact_het max |diff| 0.0042, rows > 1e-6: 1178, NA on one side: 0
+    beta_AFR           max |diff| 0.00049, rows > 1e-6: 1167, NA on one side: 0
+    se_AFR             max |diff| 0.0001, rows > 1e-6: 828, NA on one side: 0
+    -log10 p_AFR       max |diff| 0.022, rows > 1e-6: 1197, NA on one side: 0
+    beta_interact_AFR  max |diff| 0.00072, rows > 1e-6: 1167, NA on one side: 0
+    se_interact_AFR    max |diff| 0.00011, rows > 1e-6: 1080, NA on one side: 0
+    -log10 p_interact_AFR max |diff| 0.0083, rows > 1e-6: 1195, NA on one side: 0
+    beta_EUR           max |diff| 0.00082, rows > 1e-6: 1174, NA on one side: 0
+    se_EUR             max |diff| 0.00018, rows > 1e-6: 1122, NA on one side: 0
+    -log10 p_EUR       max |diff| 0.0058, rows > 1e-6: 1189, NA on one side: 0
+    beta_interact_EUR  max |diff| 0.0015, rows > 1e-6: 1167, NA on one side: 0
+    se_interact_EUR    max |diff| 0.00022, rows > 1e-6: 1121, NA on one side: 0
+    -log10 p_interact_EUR max |diff| 0.0028, rows > 1e-6: 1179, NA on one side: 0
+    l_boot_interact_null max |diff| 8.7, rows > 1e-6: 1200, NA on one side: 0
+    l_boot_interact    max |diff| 9.8, rows > 1e-6: 1200, NA on one side: 0
+  /eqtl: different (Attributes: < Component “row.names”: 2 string mismatches >; Component “gene”: 2 string mismatches)
+  /reqtl: different (Attributes: < Component “row.names”: 6 string mismatches >; Component “gene”: 6 string mismatches)
+  /s: max |diff| 5.4e-06 (largest value 0.29)
+  /cov: max |diff| 4.7e-05 (largest value 2.1)
+  /cov_a: max |diff| 0.00053 (largest value 3.7)
+vignette with the learned covariances of the macOS run (step 2 only):
+  /logcpm: identical
+  /logcpm_a: identical
+  /res: 13801 and 13801 rows, 13801 in common; columns only on one side: 
+    l0                 max |diff| 2.4e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 2.6e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 2.7e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 1.2e-08, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 5.1e-09, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 6.4e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 3e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 9.5, rows > 1e-6: 13801, NA on one side: 0
+    l_boot_interact    max |diff| 9.8, rows > 1e-6: 13801, NA on one side: 0
+  /res_a: 1200 and 1200 rows, 1200 in common; columns only on one side: 
+    l0                 max |diff| 1.5e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 1.6e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno_shared      max |diff| 1.5e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact_null    max |diff| 1.6e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 1.6e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact_shared  max |diff| 1.6e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 5.4e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_het       max |diff| 2.7e-11, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.6e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_het max |diff| 4.8e-11, rows > 1e-6: 0, NA on one side: 0
+    beta_AFR           max |diff| 1.2e-09, rows > 1e-6: 0, NA on one side: 0
+    se_AFR             max |diff| 7.4e-10, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_AFR       max |diff| 2e-07, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_AFR  max |diff| 2e-09, rows > 1e-6: 0, NA on one side: 0
+    se_interact_AFR    max |diff| 1.3e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_AFR max |diff| 1.3e-07, rows > 1e-6: 0, NA on one side: 0
+    beta_EUR           max |diff| 1.6e-09, rows > 1e-6: 0, NA on one side: 0
+    se_EUR             max |diff| 1e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_EUR       max |diff| 1e-07, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_EUR  max |diff| 1.9e-09, rows > 1e-6: 0, NA on one side: 0
+    se_interact_EUR    max |diff| 2.5e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_EUR max |diff| 2.8e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact_null max |diff| 11, rows > 1e-6: 1200, NA on one side: 0
+    l_boot_interact    max |diff| 17, rows > 1e-6: 1200, NA on one side: 0
+  /eqtl: different (TRUE)
+  /reqtl: different (TRUE)
+  /s: max |diff| 5.4e-06 (largest value 0.29)
+  /cov: identical
+  /cov_a: identical
+== par (2026-12-25 00:22)
+PASS: default_boot, 1 BLAS thread(s): 16 of 16 combinations of workers and suez.threads identical (1600 rows); doParallel backend identical: TRUE
+PASS: default_boot, 2 BLAS thread(s): 4 of 4 combinations of workers and suez.threads identical (1600 rows); doParallel backend identical: TRUE
+  2 BLAS threads against 1:
+  default_boot: 1600 and 1600 rows, 1600 in common; columns only on one side: 
+    l0                 max |diff| 1.4e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 1.6e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 1.6e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 2.2e-10, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.7e-13, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 2.1e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 3.6e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 2.4, rows > 1e-6: 1600, NA on one side: 0
+    l_boot_interact    max |diff| 2.7, rows > 1e-6: 1600, NA on one side: 0
+PASS: default_boot, 8 BLAS thread(s): 4 of 4 combinations of workers and suez.threads identical (1600 rows); doParallel backend identical: TRUE
+  8 BLAS threads against 1:
+  default_boot: 1600 and 1600 rows, 1600 in common; columns only on one side: 
+    l0                 max |diff| 5.1e-13, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 7.1e-13, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 6.8e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 2.2e-10, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.1e-13, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 1.4e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 2.5e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 1.7, rows > 1e-6: 1600, NA on one side: 0
+    l_boot_interact    max |diff| 1.6, rows > 1e-6: 1600, NA on one side: 0
+PASS: grm_boot, 1 BLAS thread(s): 16 of 16 combinations of workers and suez.threads identical (1591 rows); doParallel backend identical: TRUE
+PASS: grm_boot, 2 BLAS thread(s): 4 of 4 combinations of workers and suez.threads identical (1591 rows); doParallel backend identical: TRUE
+  2 BLAS threads against 1:
+  grm_boot: 1591 and 1591 rows, 1591 in common; columns only on one side: 
+    l0                 max |diff| 2.5e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 2.8e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 2.7e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 4.7e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.8e-10, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 4e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 3e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 6.2, rows > 1e-6: 1591, NA on one side: 0
+    l_boot_interact    max |diff| 8.4, rows > 1e-6: 1591, NA on one side: 0
+PASS: grm_boot, 8 BLAS thread(s): 4 of 4 combinations of workers and suez.threads identical (1591 rows); doParallel backend identical: TRUE
+  8 BLAS threads against 1:
+  grm_boot: 1591 and 1591 rows, 1591 in common; columns only on one side: 
+    l0                 max |diff| 4.9e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 5.3e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 5.2e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 5.2e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 2.6e-11, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 4e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 2e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 4.5, rows > 1e-6: 1591, NA on one side: 0
+    l_boot_interact    max |diff| 9.7, rows > 1e-6: 1591, NA on one side: 0
+PASS: grm_permute, 1 BLAS thread(s): 16 of 16 combinations of workers and suez.threads identical (1591 rows); doParallel backend identical: TRUE
+PASS: grm_permute, 2 BLAS thread(s): 4 of 4 combinations of workers and suez.threads identical (1591 rows); doParallel backend identical: TRUE
+  2 BLAS threads against 1:
+  grm_permute: 1591 and 1591 rows, 1591 in common; columns only on one side: 
+    l0                 max |diff| 2.2e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 2.4e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 2.4e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 6.5e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.1e-10, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 3.2e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 1.8e-09, rows > 1e-6: 0, NA on one side: 0
+PASS: grm_permute, 8 BLAS thread(s): 4 of 4 combinations of workers and suez.threads identical (1591 rows); doParallel backend identical: TRUE
+  8 BLAS threads against 1:
+  grm_permute: 1591 and 1591 rows, 1591 in common; columns only on one side: 
+    l0                 max |diff| 2.9e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 3e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 3e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 4.1e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.8e-11, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 3.2e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 1.2e-09, rows > 1e-6: 0, NA on one side: 0
+PASS: local_ancestry_grm, 1 BLAS thread(s): 16 of 16 combinations of workers and suez.threads identical (600 rows); doParallel backend identical: TRUE
+PASS: local_ancestry_grm, 2 BLAS thread(s): 4 of 4 combinations of workers and suez.threads identical (600 rows); doParallel backend identical: TRUE
+  2 BLAS threads against 1:
+  local_ancestry_grm: 600 and 600 rows, 600 in common; columns only on one side: 
+    l0                 max |diff| 1.1e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 1.2e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno_shared      max |diff| 1.2e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact_null    max |diff| 1.2e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 1.2e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact_shared  max |diff| 1.2e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 3.2e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_het       max |diff| 2.6e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 5.4e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_het max |diff| 8.4e-13, rows > 1e-6: 0, NA on one side: 0
+    beta_AFR           max |diff| 1.8e-09, rows > 1e-6: 0, NA on one side: 0
+    se_AFR             max |diff| 1.3e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_AFR       max |diff| 3.5e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_AFR  max |diff| 2.3e-15, rows > 1e-6: 0, NA on one side: 0
+    se_interact_AFR    max |diff| 2.6e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_AFR max |diff| 4.4e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_EUR           max |diff| 4e-09, rows > 1e-6: 0, NA on one side: 0
+    se_EUR             max |diff| 2.5e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_EUR       max |diff| 8.8e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_EUR  max |diff| 1.6e-14, rows > 1e-6: 0, NA on one side: 0
+    se_interact_EUR    max |diff| 4e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_EUR max |diff| 1.6e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact_null max |diff| 8.1, rows > 1e-6: 600, NA on one side: 0
+    l_boot_interact    max |diff| 11, rows > 1e-6: 600, NA on one side: 0
+PASS: local_ancestry_grm, 8 BLAS thread(s): 4 of 4 combinations of workers and suez.threads identical (600 rows); doParallel backend identical: TRUE
+  8 BLAS threads against 1:
+  local_ancestry_grm: 600 and 600 rows, 600 in common; columns only on one side: 
+    l0                 max |diff| 1.3e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 1.5e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno_shared      max |diff| 1.3e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact_null    max |diff| 1.5e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 1.5e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact_shared  max |diff| 1.5e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 2.1e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_het       max |diff| 9.3e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 6.8e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_het max |diff| 1.2e-12, rows > 1e-6: 0, NA on one side: 0
+    beta_AFR           max |diff| 1.8e-09, rows > 1e-6: 0, NA on one side: 0
+    se_AFR             max |diff| 1.8e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_AFR       max |diff| 3.5e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_AFR  max |diff| 2e-15, rows > 1e-6: 0, NA on one side: 0
+    se_interact_AFR    max |diff| 2.3e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_AFR max |diff| 4.4e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_EUR           max |diff| 4.4e-09, rows > 1e-6: 0, NA on one side: 0
+    se_EUR             max |diff| 2.5e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_EUR       max |diff| 8.8e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_EUR  max |diff| 2.2e-14, rows > 1e-6: 0, NA on one side: 0
+    se_interact_EUR    max |diff| 3.5e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_EUR max |diff| 2.3e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact_null max |diff| 8.1, rows > 1e-6: 600, NA on one side: 0
+    l_boot_interact    max |diff| 11, rows > 1e-6: 600, NA on one side: 0
+== old (2026-12-25 00:20)
+  /G1: identical
+  /G2: identical
+  /G2_qq_maf: identical
+  /G2_permute: identical
+  /G3: identical
+  /G4_covariates: identical
+  /G4_not_projected: identical
+  /G5_default: identical
+  /G5_grm: identical
+  /G4_numeric: identical
+  /G4_spline: identical
+  /G2_missing_genotypes: identical
+  /G6_n20: identical
+  /G4_30_donors: 2306 and 2306 rows, 2306 in common; columns only on one side: 
+    l_interact         max |diff| 1.4e-14, rows > 1e-6: 0, NA on one side: 1
+    df_interact        max |diff| 1, rows > 1e-6: 27, NA on one side: 0
+    -log10 p_interact  max |diff| 0.25, rows > 1e-6: 26, NA on one side: 1
+    l_boot_interact    max |diff| 2.8e-14, rows > 1e-6: 0, NA on one side: 1
+  /LA_default: identical
+  /LA_grm: identical
+  /LA_grm_not_projected: identical
+  /learned_cov_G6_n40: max |diff| 0.0071 (largest value 0.52)
+  /G6_n40_same_learned_kernel: identical
+== eigen34 (2026-12-25 00:33)
+/opt/R/4.1.2/lib/R/include: Eigen 3.3.90
+~/R/x86_64-pc-linux-gnu-library/4.1/RcppEigen/include: Eigen 3.4.0
+build eigen34: ok
+  compiler warnings from lmm.cpp / init.cpp: 0
+  /G1: identical
+  /G2: 2400 and 2400 rows, 2400 in common; columns only on one side: 
+    l0                 max |diff| 7.1e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 1.2e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 2.9e-13, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 8.3e-17, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 8.6e-10, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 1.7e-13, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 2e-13, rows > 1e-6: 0, NA on one side: 0
+  /G2_qq_maf: 2116 and 2116 rows, 2116 in common; columns only on one side: 
+    l0                 max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 2.5e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 2.1e-11, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 8.3e-17, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 1.2e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 1.1e-13, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 1.4e-13, rows > 1e-6: 0, NA on one side: 0
+  /G2_permute: 2400 and 2400 rows, 2400 in common; columns only on one side: 
+    l0                 max |diff| 7.1e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 5.3e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 9.3e-13, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 5.6e-17, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 1.2e-09, rows > 1e-6: 0, NA on one side: 0
+  /G3: identical
+  /G4_covariates: 2400 and 2400 rows, 2400 in common; columns only on one side: 
+    l0                 max |diff| 2e-13, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 2.2e-10, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 2e-14, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 8.7e-10, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 2.8e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 1.2e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 1.4e-08, rows > 1e-6: 0, NA on one side: 0
+  /G4_not_projected: 2400 and 2400 rows, 2400 in common; columns only on one side: 
+    l0                 max |diff| 2.8e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 5e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 2.4e-14, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 9.9e-10, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 2.1e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 2.8e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 3e-08, rows > 1e-6: 0, NA on one side: 0
+  /G5_default: 2383 and 2383 rows, 2383 in common; columns only on one side: 
+    l0                 max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 1.1e-13, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 2.2e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 2.5e-12, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 1.1e-16, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 1.1e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 1.7e-13, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 1.7e-13, rows > 1e-6: 0, NA on one side: 0
+  /G5_grm: 2383 and 2383 rows, 2383 in common; columns only on one side: 
+    l0                 max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 1.1e-13, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 1.1e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 1.1e-11, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.9e-11, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 7.1e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 2.9e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 3.4e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 3.3e-08, rows > 1e-6: 0, NA on one side: 0
+  /G4_numeric: 2400 and 2400 rows, 2400 in common; columns only on one side: 
+    l0                 max |diff| 1.4e-13, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 2e-13, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 2e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 4.3e-11, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.1e-11, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 1.7e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 2.4e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 2.3e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 2.7e-08, rows > 1e-6: 0, NA on one side: 0
+  /G4_spline: 2400 and 2400 rows, 2400 in common; columns only on one side: 
+    l0                 max |diff| 1.1e-13, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 1e-10, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 3.7e-14, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 1.5e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 1.9e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 7.3e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 1e-08, rows > 1e-6: 0, NA on one side: 0
+  /G2_missing_genotypes: 2400 and 2400 rows, 2400 in common; columns only on one side: 
+    l0                 max |diff| 7.1e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 1.5e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 5.9e-12, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 1.1e-16, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 7.7e-10, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 1.4e-13, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 1.3e-13, rows > 1e-6: 0, NA on one side: 0
+  /G6_n20: identical
+  /G4_30_donors: 2306 and 2306 rows, 2306 in common; columns only on one side: 
+    l0                 max |diff| 1.8e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 7.1e-15, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 7.1e-15, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 7.3e-10, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 5.3e-15, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 3.2e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 5.3e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 2.5e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 1.9e-08, rows > 1e-6: 0, NA on one side: 0
+  /LA_default: 1200 and 1200 rows, 1200 in common; columns only on one side: 
+    l0                 max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno_shared      max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact_null    max |diff| 5.7e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 8.5e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact_shared  max |diff| 7.1e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 3.1e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_het       max |diff| 4.9e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 4.3e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_het max |diff| 1.3e-12, rows > 1e-6: 0, NA on one side: 0
+    beta_AFR           max |diff| 4.4e-16, rows > 1e-6: 0, NA on one side: 0
+    se_AFR             max |diff| 1.2e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_AFR       max |diff| 1.4e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_AFR  max |diff| 8.9e-16, rows > 1e-6: 0, NA on one side: 0
+    se_interact_AFR    max |diff| 2.4e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_AFR max |diff| 2.3e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_EUR           max |diff| 5.7e-16, rows > 1e-6: 0, NA on one side: 0
+    se_EUR             max |diff| 2.7e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_EUR       max |diff| 2.9e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_EUR  max |diff| 1.2e-14, rows > 1e-6: 0, NA on one side: 0
+    se_interact_EUR    max |diff| 4.2e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_EUR max |diff| 2.4e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact_null max |diff| 4.1e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 1.1e-08, rows > 1e-6: 0, NA on one side: 0
+  /LA_grm: 1200 and 1200 rows, 1200 in common; columns only on one side: 
+    l0                 max |diff| 2.8e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 2.8e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno_shared      max |diff| 2.8e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact_null    max |diff| 2.8e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 2.8e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact_shared  max |diff| 2.8e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 1.3e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_het       max |diff| 5.5e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 2.4e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_het max |diff| 5.5e-13, rows > 1e-6: 0, NA on one side: 0
+    beta_AFR           max |diff| 2.4e-10, rows > 1e-6: 0, NA on one side: 0
+    se_AFR             max |diff| 2.7e-10, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_AFR       max |diff| 2.7e-09, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_AFR  max |diff| 4.4e-16, rows > 1e-6: 0, NA on one side: 0
+    se_interact_AFR    max |diff| 1.4e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_AFR max |diff| 2.9e-09, rows > 1e-6: 0, NA on one side: 0
+    beta_EUR           max |diff| 5.2e-10, rows > 1e-6: 0, NA on one side: 0
+    se_EUR             max |diff| 5.1e-10, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_EUR       max |diff| 6.5e-09, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_EUR  max |diff| 5.6e-16, rows > 1e-6: 0, NA on one side: 0
+    se_interact_EUR    max |diff| 2.7e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_EUR max |diff| 5.5e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact_null max |diff| 6.7e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 8.3e-09, rows > 1e-6: 0, NA on one side: 0
+  /LA_grm_not_projected: 1200 and 1200 rows, 1200 in common; columns only on one side: 
+    l0                 max |diff| 1.3e-13, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 1.4e-13, rows > 1e-6: 0, NA on one side: 0
+    l_geno_shared      max |diff| 1.4e-13, rows > 1e-6: 0, NA on one side: 0
+    l_interact_null    max |diff| 1.8e-13, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 2.6e-13, rows > 1e-6: 0, NA on one side: 0
+    l_interact_shared  max |diff| 1.4e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 7.8e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_het       max |diff| 1.4e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.6e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_het max |diff| 2.3e-12, rows > 1e-6: 0, NA on one side: 0
+    beta_AFR           max |diff| 1.7e-09, rows > 1e-6: 0, NA on one side: 0
+    se_AFR             max |diff| 1.6e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_AFR       max |diff| 1.7e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_AFR  max |diff| 2.2e-15, rows > 1e-6: 0, NA on one side: 0
+    se_interact_AFR    max |diff| 2.8e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_AFR max |diff| 1.7e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_EUR           max |diff| 4e-09, rows > 1e-6: 0, NA on one side: 0
+    se_EUR             max |diff| 2.6e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_EUR       max |diff| 2.5e-08, rows > 1e-6: 0, NA on one side: 0
+    beta_interact_EUR  max |diff| 3.9e-14, rows > 1e-6: 0, NA on one side: 0
+    se_interact_EUR    max |diff| 7.2e-09, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact_EUR max |diff| 6.7e-08, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact_null max |diff| 4.1e-07, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 4e-07, rows > 1e-6: 0, NA on one side: 0
+  /learned_cov_G6_n40: identical
+  /G6_n40_same_learned_kernel: 2400 and 2400 rows, 2400 in common; columns only on one side: 
+    l0                 max |diff| 3.6e-14, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 1.4e-14, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 1.4e-14, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 9.6e-13, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 6.6e-15, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 2.2e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 5.5e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 7.6e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_interact    max |diff| 1.1e-08, rows > 1e-6: 0, NA on one side: 0
+lib/cur, seconds for the subset genes of G2_icc60 without and with the GRM of G5 (1 core): Checkpoint dir: 
+2.7 5.7
+build/linux/lib/eigen34, seconds for the subset genes of G2_icc60 without and with the GRM of G5 (1 core): Checkpoint dir: 
+2.6 5.6
+lib/cur, seconds for the subset genes of G2_icc60 without and with the GRM of G5 (1 core): Checkpoint dir: 
+3.0 6.2
+build/linux/lib/eigen34, seconds for the subset genes of G2_icc60 without and with the GRM of G5 (1 core): Checkpoint dir: 
+3.0 6.1
+== learn (2026-12-25 01:14)
+G6_n40 (160 samples): return code 0, log-likelihood -121393.451450, about 6 s
+  1 BLAS thread: set.seed(2) identical TRUE; seed = 99 identical TRUE
+  2 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood +0.067, max |diff| of cov_suez 0.0011 (largest value 0.52), -log10 p eQTL 0.012, interaction 0.013
+  4 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood +0.047, max |diff| of cov_suez 0.00061 (largest value 0.52), -log10 p eQTL 0.0076, interaction 0.0057
+  8 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood +2.2, max |diff| of cov_suez 0.024 (largest value 0.52), -log10 p eQTL 0.17, interaction 0.23
+  stricter stopping rule (tol_rel_obj 100, tol_rel_grad 1e5), return codes 0 and 0, about 9 s: 8 vs 1 BLAS threads: log-likelihood +0.00024, max |diff| of cov_suez 0.00021 (largest value 0.52), -log10 p eQTL 0.0026, interaction 0.0028
+  stricter vs default rule, 1 BLAS thread: log-likelihood +2.2, max |diff| of cov_suez 0.024 (largest value 0.52), -log10 p eQTL 0.18, interaction 0.22
+G7 (400 samples): return code 0, log-likelihood -197796.334061, about 6 s
+  1 BLAS thread: set.seed(2) identical TRUE; seed = 99 identical TRUE
+  2 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood +2.7e-06, max |diff| of cov_suez 1e-06 (largest value 1.2), -log10 p eQTL 9.9e-07, interaction 2.6e-06
+  4 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood +4.2e-06, max |diff| of cov_suez 1.6e-06 (largest value 1.2), -log10 p eQTL 1.5e-06, interaction 4e-06
+  8 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood +1.3e-06, max |diff| of cov_suez 4.9e-07 (largest value 1.2), -log10 p eQTL 4.9e-07, interaction 1.3e-06
+  stricter stopping rule (tol_rel_obj 100, tol_rel_grad 1e5), return codes 0 and 0, about 8 s: 8 vs 1 BLAS threads: log-likelihood +3.6e-07, max |diff| of cov_suez 1.6e-06 (largest value 1.2), -log10 p eQTL 4.5e-06, interaction 6.7e-07
+  stricter vs default rule, 1 BLAS thread: log-likelihood +0.0007, max |diff| of cov_suez 0.0002 (largest value 1.2), -log10 p eQTL 0.00015, interaction 9.6e-05
+G5 (400 samples): return code 0, log-likelihood -324726.725020, about 57 s
+  1 BLAS thread: set.seed(2) identical TRUE; seed = 99 identical TRUE
+  2 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood -0.019, max |diff| of cov_suez 0.00048 (largest value 0.63), -log10 p eQTL 0.004, interaction 0.0042
+  4 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood +0.057, max |diff| of cov_suez 0.00099 (largest value 0.63), -log10 p eQTL 0.01, interaction 0.0088
+  8 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood -0.0025, max |diff| of cov_suez 0.00037 (largest value 0.63), -log10 p eQTL 0.0043, interaction 0.0031
+  stricter stopping rule (tol_rel_obj 100, tol_rel_grad 1e5), return codes 0 and 0, about 102 s: 8 vs 1 BLAS threads: log-likelihood -0.00086, max |diff| of cov_suez 0.00011 (largest value 0.63), -log10 p eQTL 0.0013, interaction 0.0011
+  stricter vs default rule, 1 BLAS thread: log-likelihood +0.14, max |diff| of cov_suez 0.0022 (largest value 0.63), -log10 p eQTL 0.025, interaction 0.019
+G2_icc60 (400 samples): return code 0, log-likelihood -349081.840398, about 74 s
+  1 BLAS thread: set.seed(2) identical TRUE; seed = 99 identical TRUE
+  2 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood -0.043, max |diff| of cov_suez 0.00096 (largest value 0.62), -log10 p eQTL 0.007, interaction 0.01
+  4 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood -0.2, max |diff| of cov_suez 0.0022 (largest value 0.62), -log10 p eQTL 0.027, interaction 0.026
+  8 BLAS threads: repeated run identical TRUE; vs 1 thread: log-likelihood -0.038, max |diff| of cov_suez 0.00071 (largest value 0.62), -log10 p eQTL 0.0084, interaction 0.0075
+  stricter stopping rule (tol_rel_obj 100, tol_rel_grad 1e5), return codes 0 and 0, about 79 s: 8 vs 1 BLAS threads: log-likelihood -0.00021, max |diff| of cov_suez 9.2e-05 (largest value 0.62), -log10 p eQTL 0.001, interaction 0.00077
+  stricter vs default rule, 1 BLAS thread: log-likelihood +0.041, max |diff| of cov_suez 0.00095 (largest value 0.62), -log10 p eQTL 0.014, interaction 0.014
+second R process, 1 BLAS thread, identical: TRUE 
+== eig (2026-12-25 00:26)
+eigen_solver(): lapack; LAPACK /usr/lib64/libopenblasp-r0.3.15.so
+  n = 400, eigen, 1 BLAS thread(s): 0.12 s, max |U L U' - K| 1.1e-14, max |U'U - I| 4.1e-14, max |eigenvalue - Eigen's| 0.0e+00
+  n = 400, lapack, 1 BLAS thread(s): 0.03 s, max |U L U' - K| 2.8e-14, max |U'U - I| 4.7e-13, max |eigenvalue - Eigen's| 1.2e-13
+  n = 400, lapack, 2 BLAS thread(s): 0.06 s, max |U L U' - K| 2.1e-14, max |U'U - I| 3.6e-13, max |eigenvalue - Eigen's| 1.2e-13
+  n = 1000, eigen, 1 BLAS thread(s): 1.69 s, max |U L U' - K| 2.7e-14, max |U'U - I| 1.1e-13, max |eigenvalue - Eigen's| 0.0e+00
+  n = 1000, lapack, 1 BLAS thread(s): 0.32 s, max |U L U' - K| 2.5e-14, max |U'U - I| 4.7e-13, max |eigenvalue - Eigen's| 4.9e-13
+  n = 1000, lapack, 2 BLAS thread(s): 0.42 s, max |U L U' - K| 5.3e-14, max |U'U - I| 1.4e-12, max |eigenvalue - Eigen's| 4.9e-13
+  n = 2000, eigen, 1 BLAS thread(s): 15.33 s, max |U L U' - K| 4.3e-14, max |U'U - I| 2.3e-13, max |eigenvalue - Eigen's| 0.0e+00
+  n = 2000, lapack, 1 BLAS thread(s): 2.44 s, max |U L U' - K| 2.5e-14, max |U'U - I| 6.4e-13, max |eigenvalue - Eigen's| 1.3e-12
+  n = 2000, lapack, 2 BLAS thread(s): 2.64 s, max |U L U' - K| 2.4e-14, max |U'U - I| 8.3e-13, max |eigenvalue - Eigen's| 1.3e-12
+G5 with the GRM (400 samples), Eigen against LAPACK:
+  G5_grm: 2383 and 2383 rows, 2383 in common; columns only on one side: 
+    l0                 max |diff| 2.7e-12, rows > 1e-6: 0, NA on one side: 0
+    l_geno             max |diff| 2.8e-12, rows > 1e-6: 0, NA on one side: 0
+    l_interact         max |diff| 2.9e-12, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_geno      max |diff| 6.2e-11, rows > 1e-6: 0, NA on one side: 0
+    -log10 p_interact  max |diff| 1.8e-10, rows > 1e-6: 0, NA on one side: 0
+    beta_geno          max |diff| 4e-09, rows > 1e-6: 0, NA on one side: 0
+    se_geno            max |diff| 3.1e-09, rows > 1e-6: 0, NA on one side: 0
+    l_boot_geno        max |diff| 9.2, rows > 1e-6: 2383, NA on one side: 0
+    l_boot_interact    max |diff| 9.9, rows > 1e-6: 2383, NA on one side: 0

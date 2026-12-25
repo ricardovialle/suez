@@ -1,0 +1,199 @@
+scenario	method	test	type	genes	power_matched	power_bonf_0.05
+LA2_rep2	suez	p_anc0	shared	200	0.665	0.665
+LA2_rep2	suez	p_anc0	spec_anc1	200	0.055	0.055
+LA2_rep2	suez	p_anc0	resp_anc1	200	0.045	0.045
+LA2_rep2	suez	p_anc0	spec_anc0	200	0.785	0.785
+LA2_rep2	suez	p_anc1	shared	200	0.235	0.225
+LA2_rep2	suez	p_anc1	spec_anc1	200	0.835	0.82
+LA2_rep2	suez	p_anc1	resp_anc1	200	0.325	0.325
+LA2_rep2	suez	p_anc1	spec_anc0	200	0.045	0.045
+LA2_rep2	suez	min over ancestries	shared	200	0.64	0.635
+LA2_rep2	suez	min over ancestries	spec_anc1	200	0.77	0.77
+LA2_rep2	suez	min over ancestries	resp_anc1	200	0.255	0.25
+LA2_rep2	suez	min over ancestries	spec_anc0	200	0.725	0.725
+LA2_rep2	suez	p_geno	shared	200	0.705	0.695
+LA2_rep2	suez	p_geno	spec_anc1	200	0.73	0.725
+LA2_rep2	suez	p_geno	resp_anc1	200	0.22	0.215
+LA2_rep2	suez	p_geno	spec_anc0	200	0.645	0.645
+LA2_rep2	suez	p_het, all ancestries kept	shared	200	0.095	0.085
+LA2_rep2	suez	p_het, all ancestries kept	spec_anc1	200	0.67	0.66
+LA2_rep2	suez	p_het, all ancestries kept	resp_anc1	200	0.255	0.255
+LA2_rep2	suez	p_het, all ancestries kept	spec_anc0	200	0.13	0.125
+LA2_rep2	suez	p_interact	shared	200	0.06	0.045
+LA2_rep2	suez	p_interact	spec_anc1	200	0.02	0.02
+LA2_rep2	suez	p_interact	resp_anc1	200	0.765	0.73
+LA2_rep2	suez	p_interact	spec_anc0	200	0.045	0.035
+LA2_rep2	suez	p_interact_anc0	shared	200	0.07	0.075
+LA2_rep2	suez	p_interact_anc0	spec_anc1	200	0.01	0.01
+LA2_rep2	suez	p_interact_anc0	resp_anc1	200	0.025	0.035
+LA2_rep2	suez	p_interact_anc0	spec_anc0	200	0.05	0.05
+LA2_rep2	suez	p_interact_anc1	shared	200	0.05	0.04
+LA2_rep2	suez	p_interact_anc1	spec_anc1	200	0.03	0.02
+LA2_rep2	suez	p_interact_anc1	resp_anc1	200	0.86	0.81
+LA2_rep2	suez	p_interact_anc1	spec_anc0	200	0.095	0.06
+LA2_rep2	tractor, all samples	p_anc0	shared	200	0.67	0.825
+LA2_rep2	tractor, all samples	p_anc0	spec_anc1	200	0.06	0.205
+LA2_rep2	tractor, all samples	p_anc0	resp_anc1	200	0.03	0.21
+LA2_rep2	tractor, all samples	p_anc0	spec_anc0	200	0.775	0.905
+LA2_rep2	tractor, all samples	p_anc1	shared	200	0.235	0.49
+LA2_rep2	tractor, all samples	p_anc1	spec_anc1	200	0.825	0.945
+LA2_rep2	tractor, all samples	p_anc1	resp_anc1	200	0.295	0.55
+LA2_rep2	tractor, all samples	p_anc1	spec_anc0	200	0.045	0.195
+LA2_rep2	tractor, all samples	min over ancestries	shared	200	0.64	0.88
+LA2_rep2	tractor, all samples	min over ancestries	spec_anc1	200	0.785	0.93
+LA2_rep2	tractor, all samples	min over ancestries	resp_anc1	200	0.22	0.535
+LA2_rep2	tractor, all samples	min over ancestries	spec_anc0	200	0.73	0.9
+LA2_rep2	tractor, donor means	p_anc0	shared	200	0.655	0.65
+LA2_rep2	tractor, donor means	p_anc0	spec_anc1	200	0.05	0.05
+LA2_rep2	tractor, donor means	p_anc0	resp_anc1	200	0.035	0.03
+LA2_rep2	tractor, donor means	p_anc0	spec_anc0	200	0.785	0.77
+LA2_rep2	tractor, donor means	p_anc1	shared	200	0.235	0.22
+LA2_rep2	tractor, donor means	p_anc1	spec_anc1	200	0.835	0.81
+LA2_rep2	tractor, donor means	p_anc1	resp_anc1	200	0.325	0.31
+LA2_rep2	tractor, donor means	p_anc1	spec_anc0	200	0.045	0.035
+LA2_rep2	tractor, donor means	min over ancestries	shared	200	0.645	0.62
+LA2_rep2	tractor, donor means	min over ancestries	spec_anc1	200	0.77	0.745
+LA2_rep2	tractor, donor means	min over ancestries	resp_anc1	200	0.255	0.22
+LA2_rep2	tractor, donor means	min over ancestries	spec_anc0	200	0.725	0.72
+LA2_rep4	suez	p_anc0	spec_anc0	200	0.84	0.87
+LA2_rep4	suez	p_anc0	spec_anc1	200	0.035	0.04
+LA2_rep4	suez	p_anc0	shared	200	0.72	0.75
+LA2_rep4	suez	p_anc1	spec_anc0	200	0.05	0.05
+LA2_rep4	suez	p_anc1	spec_anc1	200	0.905	0.905
+LA2_rep4	suez	p_anc1	shared	200	0.255	0.245
+LA2_rep4	suez	min over ancestries	spec_anc0	200	0.825	0.835
+LA2_rep4	suez	min over ancestries	spec_anc1	200	0.845	0.85
+LA2_rep4	suez	min over ancestries	shared	200	0.71	0.72
+LA2_rep4	suez	p_geno	spec_anc0	200	0.785	0.785
+LA2_rep4	suez	p_geno	spec_anc1	200	0.815	0.815
+LA2_rep4	suez	p_geno	shared	200	0.79	0.8
+LA2_rep4	suez	p_het, all ancestries kept	spec_anc0	200	0.245	0.235
+LA2_rep4	suez	p_het, all ancestries kept	spec_anc1	200	0.82	0.795
+LA2_rep4	suez	p_het, all ancestries kept	shared	200	0.05	0.04
+LA2_rep4	tractor, all samples	p_anc0	spec_anc0	200	0.855	0.985
+LA2_rep4	tractor, all samples	p_anc0	spec_anc1	200	0.035	0.665
+LA2_rep4	tractor, all samples	p_anc0	shared	200	0.71	1
+LA2_rep4	tractor, all samples	p_anc1	spec_anc0	200	0.06	0.545
+LA2_rep4	tractor, all samples	p_anc1	spec_anc1	200	0.91	0.995
+LA2_rep4	tractor, all samples	p_anc1	shared	200	0.26	0.78
+LA2_rep4	tractor, all samples	min over ancestries	spec_anc0	200	0.845	0.99
+LA2_rep4	tractor, all samples	min over ancestries	spec_anc1	200	0.845	0.995
+LA2_rep4	tractor, all samples	min over ancestries	shared	200	0.715	0.995
+LA2_rep4	tractor, donor means	p_anc0	spec_anc0	200	0.84	0.86
+LA2_rep4	tractor, donor means	p_anc0	spec_anc1	200	0.035	0.035
+LA2_rep4	tractor, donor means	p_anc0	shared	200	0.72	0.745
+LA2_rep4	tractor, donor means	p_anc1	spec_anc0	200	0.05	0.05
+LA2_rep4	tractor, donor means	p_anc1	spec_anc1	200	0.91	0.885
+LA2_rep4	tractor, donor means	p_anc1	shared	200	0.255	0.22
+LA2_rep4	tractor, donor means	min over ancestries	spec_anc0	200	0.825	0.825
+LA2_rep4	tractor, donor means	min over ancestries	spec_anc1	200	0.84	0.84
+LA2_rep4	tractor, donor means	min over ancestries	shared	200	0.71	0.705
+LA2_unbal	suez	p_anc0	shared	200	0.66	0.66
+LA2_unbal	suez	p_anc0	spec_anc1	200	0.04	0.04
+LA2_unbal	suez	p_anc0	spec_anc0	200	0.855	0.855
+LA2_unbal	suez	p_anc1	shared	200	0.28	0.28
+LA2_unbal	suez	p_anc1	spec_anc1	200	0.835	0.835
+LA2_unbal	suez	p_anc1	spec_anc0	200	0.045	0.04
+LA2_unbal	suez	min over ancestries	shared	200	0.69	0.69
+LA2_unbal	suez	min over ancestries	spec_anc1	200	0.745	0.745
+LA2_unbal	suez	min over ancestries	spec_anc0	200	0.805	0.805
+LA2_unbal	suez	p_geno	shared	200	0.745	0.725
+LA2_unbal	suez	p_geno	spec_anc1	200	0.725	0.72
+LA2_unbal	suez	p_geno	spec_anc0	200	0.75	0.72
+LA2_unbal	suez	p_het, all ancestries kept	shared	200	0.085	0.08
+LA2_unbal	suez	p_het, all ancestries kept	spec_anc1	200	0.7	0.68
+LA2_unbal	suez	p_het, all ancestries kept	spec_anc0	200	0.165	0.145
+LA2_unbal	tractor, all samples	p_anc0	shared	200	0.61	0.97
+LA2_unbal	tractor, all samples	p_anc0	spec_anc1	200	0.07	0.695
+LA2_unbal	tractor, all samples	p_anc0	spec_anc0	200	0.81	0.995
+LA2_unbal	tractor, all samples	p_anc1	shared	200	0.275	0.795
+LA2_unbal	tractor, all samples	p_anc1	spec_anc1	200	0.775	0.99
+LA2_unbal	tractor, all samples	p_anc1	spec_anc0	200	0.045	0.525
+LA2_unbal	tractor, all samples	min over ancestries	shared	200	0.615	0.99
+LA2_unbal	tractor, all samples	min over ancestries	spec_anc1	200	0.72	0.99
+LA2_unbal	tractor, all samples	min over ancestries	spec_anc0	200	0.75	0.99
+LA2_unbal	tractor, donor means	p_anc0	shared	200	0.61	0.595
+LA2_unbal	tractor, donor means	p_anc0	spec_anc1	200	0.05	0.05
+LA2_unbal	tractor, donor means	p_anc0	spec_anc0	200	0.815	0.815
+LA2_unbal	tractor, donor means	p_anc1	shared	200	0.3	0.255
+LA2_unbal	tractor, donor means	p_anc1	spec_anc1	200	0.805	0.795
+LA2_unbal	tractor, donor means	p_anc1	spec_anc0	200	0.06	0.05
+LA2_unbal	tractor, donor means	min over ancestries	shared	200	0.665	0.655
+LA2_unbal	tractor, donor means	min over ancestries	spec_anc1	200	0.73	0.705
+LA2_unbal	tractor, donor means	min over ancestries	spec_anc0	200	0.765	0.74
+LA3_rep2	suez	p_anc0	spec_anc1	200	0.045	0.05
+LA3_rep2	suez	p_anc0	resp_anc1	200	0.06	0.06
+LA3_rep2	suez	p_anc0	shared	200	0.405	0.415
+LA3_rep2	suez	p_anc0	spec_anc0	200	0.575	0.59
+LA3_rep2	suez	p_anc1	spec_anc1	200	0.96	0.96
+LA3_rep2	suez	p_anc1	resp_anc1	200	0.43	0.42
+LA3_rep2	suez	p_anc1	shared	200	0.31	0.31
+LA3_rep2	suez	p_anc1	spec_anc0	200	0.05	0.035
+LA3_rep2	suez	p_anc2	spec_anc1	200	0.05	0.05
+LA3_rep2	suez	p_anc2	resp_anc1	200	0.06	0.06
+LA3_rep2	suez	p_anc2	shared	200	0.055	0.055
+LA3_rep2	suez	p_anc2	spec_anc0	200	0.03	0.025
+LA3_rep2	suez	min over ancestries	spec_anc1	200	0.9	0.895
+LA3_rep2	suez	min over ancestries	resp_anc1	200	0.345	0.345
+LA3_rep2	suez	min over ancestries	shared	200	0.455	0.455
+LA3_rep2	suez	min over ancestries	spec_anc0	200	0.475	0.47
+LA3_rep2	suez	p_geno	spec_anc1	200	0.87	0.855
+LA3_rep2	suez	p_geno	resp_anc1	200	0.32	0.315
+LA3_rep2	suez	p_geno	shared	200	0.55	0.545
+LA3_rep2	suez	p_geno	spec_anc0	200	0.395	0.385
+LA3_rep2	suez	p_het, all ancestries kept	spec_anc1	200	0.64	0.64
+LA3_rep2	suez	p_het, all ancestries kept	resp_anc1	200	0.25	0.25
+LA3_rep2	suez	p_het, all ancestries kept	shared	200	0.04	0.04
+LA3_rep2	suez	p_het, all ancestries kept	spec_anc0	200	0.165	0.165
+LA3_rep2	suez	p_het, an ancestry left out	spec_anc1	200	0.375	0.365
+LA3_rep2	suez	p_het, an ancestry left out	resp_anc1	200	0.155	0.155
+LA3_rep2	suez	p_het, an ancestry left out	shared	200	0.05	0.05
+LA3_rep2	suez	p_het, an ancestry left out	spec_anc0	200	0.125	0.125
+LA3_rep2	suez	p_interact	spec_anc1	200	0.055	0.055
+LA3_rep2	suez	p_interact	resp_anc1	200	0.815	0.81
+LA3_rep2	suez	p_interact	shared	200	0.065	0.065
+LA3_rep2	suez	p_interact	spec_anc0	200	0.045	0.04
+LA3_rep2	suez	p_interact_anc0	spec_anc1	200	0.035	0.04
+LA3_rep2	suez	p_interact_anc0	resp_anc1	200	0.025	0.025
+LA3_rep2	suez	p_interact_anc0	shared	200	0.065	0.065
+LA3_rep2	suez	p_interact_anc0	spec_anc0	200	0.06	0.06
+LA3_rep2	suez	p_interact_anc1	spec_anc1	200	0.035	0.03
+LA3_rep2	suez	p_interact_anc1	resp_anc1	200	0.92	0.9
+LA3_rep2	suez	p_interact_anc1	shared	200	0.085	0.075
+LA3_rep2	suez	p_interact_anc1	spec_anc0	200	0.045	0.045
+LA3_rep2	suez	p_interact_anc2	spec_anc1	200	0.055	0.055
+LA3_rep2	suez	p_interact_anc2	resp_anc1	200	0.025	0.035
+LA3_rep2	suez	p_interact_anc2	shared	200	0.055	0.06
+LA3_rep2	suez	p_interact_anc2	spec_anc0	200	0.04	0.05
+LA3_rep2	tractor, all samples	p_anc0	spec_anc1	200	0.055	0.17
+LA3_rep2	tractor, all samples	p_anc0	resp_anc1	200	0.05	0.165
+LA3_rep2	tractor, all samples	p_anc0	shared	200	0.39	0.6
+LA3_rep2	tractor, all samples	p_anc0	spec_anc0	200	0.535	0.755
+LA3_rep2	tractor, all samples	p_anc1	spec_anc1	200	0.955	0.975
+LA3_rep2	tractor, all samples	p_anc1	resp_anc1	200	0.425	0.625
+LA3_rep2	tractor, all samples	p_anc1	shared	200	0.305	0.55
+LA3_rep2	tractor, all samples	p_anc1	spec_anc0	200	0.045	0.175
+LA3_rep2	tractor, all samples	p_anc2	spec_anc1	200	0.04	0.115
+LA3_rep2	tractor, all samples	p_anc2	resp_anc1	200	0.045	0.155
+LA3_rep2	tractor, all samples	p_anc2	shared	200	0.07	0.185
+LA3_rep2	tractor, all samples	p_anc2	spec_anc0	200	0.03	0.1
+LA3_rep2	tractor, all samples	min over ancestries	spec_anc1	200	0.895	0.965
+LA3_rep2	tractor, all samples	min over ancestries	resp_anc1	200	0.36	0.55
+LA3_rep2	tractor, all samples	min over ancestries	shared	200	0.435	0.71
+LA3_rep2	tractor, all samples	min over ancestries	spec_anc0	200	0.45	0.71
+LA3_rep2	tractor, donor means	p_anc0	spec_anc1	200	0.05	0.04
+LA3_rep2	tractor, donor means	p_anc0	resp_anc1	200	0.06	0.06
+LA3_rep2	tractor, donor means	p_anc0	shared	200	0.425	0.41
+LA3_rep2	tractor, donor means	p_anc0	spec_anc0	200	0.585	0.555
+LA3_rep2	tractor, donor means	p_anc1	spec_anc1	200	0.95	0.935
+LA3_rep2	tractor, donor means	p_anc1	resp_anc1	200	0.395	0.37
+LA3_rep2	tractor, donor means	p_anc1	shared	200	0.29	0.275
+LA3_rep2	tractor, donor means	p_anc1	spec_anc0	200	0.05	0.05
+LA3_rep2	tractor, donor means	p_anc2	spec_anc1	200	0.04	0.04
+LA3_rep2	tractor, donor means	p_anc2	resp_anc1	200	0.06	0.06
+LA3_rep2	tractor, donor means	p_anc2	shared	200	0.045	0.045
+LA3_rep2	tractor, donor means	p_anc2	spec_anc0	200	0.04	0.025
+LA3_rep2	tractor, donor means	min over ancestries	spec_anc1	200	0.89	0.87
+LA3_rep2	tractor, donor means	min over ancestries	resp_anc1	200	0.33	0.305
+LA3_rep2	tractor, donor means	min over ancestries	shared	200	0.46	0.415
+LA3_rep2	tractor, donor means	min over ancestries	spec_anc0	200	0.465	0.43

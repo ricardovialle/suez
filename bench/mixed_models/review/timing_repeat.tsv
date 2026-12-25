@@ -1,0 +1,25 @@
+suez_T3	7.51	load 5.36	step1_s 0.00 step2_s 5.22 
+suez_T3_grm	32.72	load 5.18	step1_s 0.02 step2_s 30.41 
+suez_T1	4.32	load 3.75	step1_s 0.00 step2_s 2.48 
+suez_T1_learned	64.04	load 3.85	step1_s 58.90 step2_s 3.29 
+gemma_T3_g16	88.78	load 3.40	kernel_s 12.48 genes_s 74.34 
+fastlmm_T3_g4	42.72	load 2.94	genes_s 39.29 
+mmqtl_T3_g4	107.23	load 2.02	mmqtl_s 104.0 
+mmqtl_T3_g4_grm	65.92	load 1.17	mmqtl_s 62.1 
+mmqtl_T1_g8_native	48.97	load 1.35	mmqtl_s 47.9 
+lme4_T3_g24	23.03	load 1.47	fit_s 18.4 
+qtltools_T3	11.01	load 1.43	qtltools_s 2.56 
+tensorqtl_T3	16.94	load 1.36	run_s 2.1 
+suez_LA2	9.20	load 1.28	test_s 5.47 
+tractor_LA2_16	44.12	load 1.24	test_s 40.62 
+saigeqtl_C1_g16	48.74	load 1.11	steps 1-3: 48 
+castie_C2_g16	51.84	load 1.17	steps 1-3: 51 
+fastmulti_T1	42.15	load 1.12	
+fastmulti_T2	126.33	load 1.05	
+fastmulti_T3	735.70	load 1.02	
+dense_suez	7.70	load 1.01	step1_s 0.00 step2_s 5.48 
+dense_suez_grm	30.72	load 1.01	step1_s 0.03 step2_s 28.50 
+dense_gemma	386.50	load 1.00	kernel_s 12.59 genes_s 371.21 
+dense_fastlmm	68.27	load 1.10	genes_s 63.62 
+dense_mmqtl	317.89	load 1.03	mmqtl_s 314.6 
+done

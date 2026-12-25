@@ -1,0 +1,13 @@
+class	n_snps	not_explained	effects	na_in_both	na_only_suez	na_only_tractor	max_dlog10p_suez_expected_lm	max_dbeta_suez_expected_lm	max_dbeta_suez_tractor	max_dlog10p_suez_tractor	median_dlog10p_suez_tractor	scenario	covariates
+not tested by suez: < 5 ALT copies in all or constant	683	0	1366	767	599	0	NA	NA	NA	NA	NA	LA2_one	none
+same model in both tools	7226	0	14452	0	0	0	4.70734562441066e-14	2.76445533131664e-14	4.99994784020075e-07	4.72955008490317e-14	5.06539254985228e-16	LA2_one	none
+ancestry term left out by suez: < 5 ALT or REF copies on its haplotypes	2091	0	4182	1354	830	0	8.12683254025615e-14	4.86277684785819e-14	0.0766947656816563	0.177735346421749	6.38378239159465e-16	LA2_one	none
+not tested by suez: < 5 ALT copies in all or constant	683	0	1366	767	599	0	NA	NA	NA	NA	NA	LA2_one	cov
+same model in both tools	7226	0	14452	0	0	0	2.8421709430404e-14	1.96509475358653e-14	4.99974756984489e-07	2.8421709430404e-14	4.45823933326039e-16	LA2_one	cov
+ancestry term left out by suez: < 5 ALT or REF copies on its haplotypes	2091	0	4182	1354	830	0	3.5527136788005e-14	2.1538326677728e-14	0.0875548550595731	0.205157615332657	7.21644966006352e-16	LA2_one	cov
+ancestry term left out by suez: < 5 ALT or REF copies on its haplotypes	6344	0	19032	3152	4918	0	3.50275364269237e-14	2.88657986402541e-14	0.27143466768926	0.721545553195762	0.00303353755648565	LA3_one	none
+same model in both tools	2781	0	8343	0	0	0	7.23865412055602e-14	4.57411886145565e-14	4.99982828000567e-07	7.32747196252603e-14	9.43689570931383e-16	LA3_one	none
+not tested by suez: < 5 ALT copies in all or constant	875	0	2625	2099	526	0	NA	NA	NA	NA	NA	LA3_one	none
+ancestry term left out by suez: < 5 ALT or REF copies on its haplotypes	6344	0	19032	3152	4918	0	2.75335310107039e-14	1.86517468137026e-14	0.25310010756138	0.610910298533728	0.00308863900253409	LA3_one	cov
+same model in both tools	2781	0	8343	0	0	0	2.35367281220533e-14	2.02060590481779e-14	4.99993729200648e-07	2.30926389122033e-14	6.38378239159465e-16	LA3_one	cov
+not tested by suez: < 5 ALT copies in all or constant	875	0	2625	2099	526	0	NA	NA	NA	NA	NA	LA3_one	cov

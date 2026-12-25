@@ -1,0 +1,17 @@
+scenario	covariates	test	snps	reference	n	na_mismatch	max_dlog10p	n_diff_gt_0.01	df_mismatch
+LA2_one	none	p_geno	all tested	F: LA + G against LA	9224	0	3.04635500378574e-11	0	0
+LA2_one	none	p_het	all ancestries kept	F: LA + G against LA + sum(G)	7226	0	1.33058132800013e-10	0	0
+LA2_one	none	p_het	an ancestry left out	F against LA + sum over all ancestries (suez before 65bb05f; not nested)	0	0	NA	0	0
+LA2_one	none	p_het	an ancestry left out	F against LA + sum over the kept ancestries (nested; suez since 65bb05f)	0	0	NA	0	0
+LA2_one	cov	p_geno	all tested	F: LA + G against LA	9224	0	1.4759274588796e-10	0	0
+LA2_one	cov	p_het	all ancestries kept	F: LA + G against LA + sum(G)	7226	0	1.44914170181927e-11	0	0
+LA2_one	cov	p_het	an ancestry left out	F against LA + sum over all ancestries (suez before 65bb05f; not nested)	0	0	NA	0	0
+LA2_one	cov	p_het	an ancestry left out	F against LA + sum over the kept ancestries (nested; suez since 65bb05f)	0	0	NA	0	0
+LA3_one	none	p_geno	all tested	F: LA + G against LA	9026	0	1.26849182199851e-11	0	0
+LA3_one	none	p_het	all ancestries kept	F: LA + G against LA + sum(G)	2781	0	9.9475983006414e-14	0	0
+LA3_one	none	p_het	an ancestry left out	F against LA + sum over all ancestries (suez before 65bb05f; not nested)	4717	0	0.847306867113928	3055	0
+LA3_one	none	p_het	an ancestry left out	F against LA + sum over the kept ancestries (nested; suez since 65bb05f)	4717	0	6.28219218724684e-12	0	0
+LA3_one	cov	p_geno	all tested	F: LA + G against LA	9026	0	2.36643864226505e-12	0	0
+LA3_one	cov	p_het	all ancestries kept	F: LA + G against LA + sum(G)	2781	0	3.77475828372553e-14	0	0
+LA3_one	cov	p_het	an ancestry left out	F against LA + sum over all ancestries (suez before 65bb05f; not nested)	4717	0	0.659301010104952	3038	0
+LA3_one	cov	p_het	an ancestry left out	F against LA + sum over the kept ancestries (nested; suez since 65bb05f)	4717	0	3.2673313233038e-11	0	0
